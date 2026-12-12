@@ -19,51 +19,53 @@ h1,h2,h3,h4 {font-weight:500!important;letter-spacing:-.03em}
 h1 {font-family:Georgia,serif;font-size:2.6rem!important;padding-bottom:.4rem!important}
 h4 {font-size:1.05rem!important;padding:.2rem 0 0!important}
 
-/* Liquid glass sidebar: clear, lightly green-tinted, background blurred through, bright specular rim. */
-section[data-testid="stSidebar"] {border:0!important;box-shadow:none!important}
-/* The sidebar's transform makes it the backdrop root, so the colour field the glass refracts lives inside it. */
-section[data-testid="stSidebar"] {background:transparent!important}
-section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {position:relative;isolation:isolate;margin:16px 0 16px 16px;height:calc(100vh - 32px);border-radius:30px;
-  background:linear-gradient(168deg,rgba(176,208,168,.58) 0%,rgba(146,186,140,.46) 46%,rgba(170,206,164,.54) 100%)!important;
-  -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
-  outline:1px solid rgba(40,72,44,.10);
-  box-shadow:0 30px 60px -18px rgba(30,58,34,.34),0 8px 20px -8px rgba(30,58,34,.16),
-             inset 0 2px 0 rgba(255,255,255,.85),inset 2px 0 0 rgba(255,255,255,.45),
-             inset 0 -2px 0 rgba(255,255,255,.30),inset 0 -24px 40px -24px rgba(36,66,40,.30),
-             inset -16px 0 30px -22px rgba(36,66,40,.22)}
-/* Glossy sheen: bright cap at the top fading out, plus a soft diagonal reflection. */
-[data-testid="stSidebarContent"]::before {content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
-  background:linear-gradient(180deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.20) 9%,rgba(255,255,255,0) 22%),
-             linear-gradient(118deg,rgba(255,255,255,0) 28%,rgba(255,255,255,.26) 40%,rgba(255,255,255,0) 52%),
-             radial-gradient(120% 40% at 0% 0%,rgba(255,255,255,.45),rgba(255,255,255,0) 50%),
-             radial-gradient(80% 30% at 100% 100%,rgba(255,255,255,.35),rgba(255,255,255,0) 60%)}
-/* Specular rim: strongest at the lit top-left and bottom-right edges. */
-[data-testid="stSidebarContent"]::after {content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1.6px;
-  background:linear-gradient(145deg,rgba(255,255,255,1) 0%,rgba(255,255,255,.6) 14%,rgba(255,255,255,.08) 42%,rgba(255,255,255,.10) 68%,rgba(255,255,255,.9) 100%);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+/* Green glass sidebar (team reference): the same clear green-tinted glass, here over a white page.
+   Low-alpha green tint, thin green rim, faint top-left glow; active items are a slightly deeper green. */
+section[data-testid="stSidebar"] {border:0!important;box-shadow:none!important;background:transparent!important}
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {position:relative;isolation:isolate;margin:14px 0 14px 14px;height:calc(100vh - 28px);border-radius:20px;
+  background:linear-gradient(170deg,rgba(98,140,100,.20) 0%,rgba(98,140,100,.12) 28%,rgba(98,140,100,.10) 100%)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);
+  border:1px solid rgba(98,140,100,.34)!important;
+  box-shadow:0 18px 44px -24px rgba(40,70,44,.35),inset 0 1px 0 rgba(255,255,255,.65)}
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:radial-gradient(90% 24% at 0% 0%,rgba(98,140,100,.16),rgba(98,140,100,0) 70%),
+             radial-gradient(60% 22% at 100% 62%,rgba(98,140,100,.07),rgba(98,140,100,0) 70%)}
 [data-testid="stSidebarResizeHandle"] {opacity:0}
-[data-testid="stSidebarHeader"] {padding:.5rem .8rem 0;height:2.4rem;min-height:0}
-[data-testid="stSidebarCollapseButton"] button {color:$text!important}
-[data-testid="stExpandSidebarButton"] {background:rgba(255,255,255,.6)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
-  border:1px solid rgba(255,255,255,.9)!important;border-radius:12px!important;color:$text!important;box-shadow:0 4px 14px rgba(34,62,38,.15)}
-[data-testid="stSidebarUserContent"] {padding:0 1.25rem 1.4rem}
+[data-testid="stSidebarHeader"] {padding:.85rem .9rem 0;height:3rem;min-height:0}
+[data-testid="stSidebarCollapseButton"] {display:block!important;visibility:visible!important}
+[data-testid="stSidebarCollapseButton"] button {width:34px;height:34px;border-radius:9px!important;background:rgba(98,140,100,.14)!important;
+  border:1px solid rgba(98,140,100,.42)!important;color:#4f7a52!important}
+[data-testid="stExpandSidebarButton"] {background:rgba(232,240,230,.9)!important;border:1px solid rgba(98,140,100,.42)!important;border-radius:10px!important;color:#4f7a52!important;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 6px 16px rgba(40,70,44,.14)}
+[data-testid="stSidebarUserContent"] {padding:0 1.15rem 1.4rem}
 .st-key-business_inputs [data-testid="stVerticalBlock"] {gap:.45rem}
-.st-key-business_inputs h3 {font-size:1.12rem!important;padding:.1rem 0 .2rem!important;color:$text}
-.st-key-business_inputs p, .st-key-business_inputs label {color:$text}
-.st-key-business_inputs .unit-note {color:$muted}
-.st-key-business_inputs hr {margin:.35rem 0;border-color:rgba(41,60,48,.10)!important}
-.st-key-business_inputs [data-baseweb="input"], .st-key-business_inputs [data-baseweb="select"] > div {
-  background:rgba(255,255,255,.55)!important;border:1px solid rgba(255,255,255,.85)!important;border-radius:14px!important;
-  box-shadow:inset 0 1px 2px rgba(34,62,38,.07),0 1px 0 rgba(255,255,255,.6)}
-.st-key-business_inputs [data-baseweb="input"] > div, .st-key-business_inputs [data-baseweb="input"] input, .st-key-business_inputs [data-testid="stNumberInputStepDown"], .st-key-business_inputs [data-testid="stNumberInputStepUp"] {background:transparent!important;color:$text!important}
-.st-key-business_inputs button[aria-checked] {border-radius:16px!important;font-size:.72rem;padding:2px 9px!important;min-height:28px;white-space:nowrap;
-  background:rgba(255,255,255,.38)!important;border:1px solid rgba(255,255,255,.8)!important;color:$text!important}
-.st-key-business_inputs button[aria-checked] p, .st-key-business_inputs button[aria-checked] [data-testid="stMarkdownContainer"] {color:$text!important;font-size:.74rem}
-.st-key-business_inputs button[aria-checked="true"] {background:$primary!important;border-color:$primary!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
-.st-key-business_inputs button[aria-checked="true"] p, .st-key-business_inputs button[aria-checked="true"] [data-testid="stMarkdownContainer"] {color:#ffffff!important}
-.st-key-business_inputs .stButton button[kind="primary"] {background:linear-gradient(180deg,#6b8b66 0%,$primary 55%,#465f44 100%)!important;color:#fff!important;border:0;border-radius:14px;font-weight:600;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px rgba(52,82,50,.28)}
-.st-key-business_inputs .stButton button[kind="primary"] p {color:#ffffff!important}
+.st-key-business_inputs, .st-key-business_inputs p, .st-key-business_inputs label, .st-key-business_inputs h3,
+.st-key-business_inputs [data-testid="stMarkdownContainer"] {color:$text!important}
+.st-key-business_inputs h3 {font-size:1.08rem!important;padding:.1rem 0 .2rem!important;font-weight:600!important;letter-spacing:-.01em}
+.st-key-business_inputs .unit-note {color:$muted!important}
+.st-key-business_inputs hr {margin:.35rem 0;border-color:rgba(98,140,100,.18)!important}
+.st-key-business_inputs [role="radiogroup"] {gap:.15rem;display:flex;flex-direction:column;align-items:stretch;width:100%}
+.st-key-business_objective, .st-key-business_objective > div, .st-key-business_objective [role="radiogroup"] {width:100%!important;max-width:none!important}
+.st-key-business_inputs [role="radiogroup"] > div, .st-key-business_inputs [role="radiogroup"] > div > label {width:100%!important;max-width:none!important}
+.st-key-business_inputs [role="radiogroup"] > div {padding:.4rem .6rem;border-radius:10px;margin:0;width:100%;box-sizing:border-box}
+.st-key-business_inputs [role="radiogroup"] > div:has(input:checked) {background:rgba(98,140,100,.22)}
+.st-key-business_inputs [role="radiogroup"] > div:hover {background:rgba(98,140,100,.12)}
+.st-key-business_inputs [role="radiogroup"] label > div:first-child {background:transparent!important;border:1.5px solid rgba(98,140,100,.55)!important;box-shadow:none!important}
+.st-key-business_inputs [role="radiogroup"] div:has(input:checked) label > div:first-child {border-color:$primary!important;background:radial-gradient(circle,$primary 0 3.5px,transparent 4px)!important}
+.st-key-business_inputs [role="radiogroup"] label > div:first-child > div {display:none}
+.st-key-business_inputs [data-testid="stNumberInputContainer"] *, .st-key-lead_time_weekly * {background-color:transparent!important}
+.st-key-business_inputs [data-testid="stNumberInputContainer"], .st-key-lead_time_weekly [data-baseweb="select"] {
+  background:rgba(255,255,255,.72)!important;border:1px solid rgba(98,140,100,.26)!important;border-radius:11px!important;box-shadow:none}
+.st-key-business_inputs [data-testid="stNumberInputContainer"] input, .st-key-business_inputs [data-baseweb="select"] div {color:$text!important}
+.st-key-business_inputs button[aria-checked] {border-radius:9px!important;font-size:.72rem;padding:2px 9px!important;min-height:28px;white-space:nowrap;
+  background:rgba(255,255,255,.45)!important;border:1px solid rgba(98,140,100,.24)!important}
+.st-key-business_inputs button[aria-checked] p, .st-key-business_inputs button[aria-checked] [data-testid="stMarkdownContainer"] {color:$muted!important;font-size:.74rem}
+.st-key-business_inputs button[aria-checked="true"] {background:rgba(98,140,100,.26)!important;border-color:rgba(98,140,100,.50)!important}
+.st-key-business_inputs button[aria-checked="true"] p, .st-key-business_inputs button[aria-checked="true"] [data-testid="stMarkdownContainer"] {color:$text!important;font-weight:600}
+.st-key-business_inputs .stButton button[kind="primary"] {background:rgba(98,140,100,.30)!important;border:1px solid rgba(98,140,100,.55)!important;border-radius:11px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.st-key-business_inputs .stButton button[kind="primary"]:hover {background:rgba(98,140,100,.42)!important}
+.st-key-business_inputs .stButton button[kind="primary"] p {color:$text!important;font-weight:600}
 
 .unit-note {font-weight:400;font-size:.82rem}
 .eyebrow {font-size:.72rem;letter-spacing:.14em;color:$muted;text-transform:uppercase;margin-bottom:.15rem}
