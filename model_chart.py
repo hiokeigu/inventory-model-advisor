@@ -53,7 +53,7 @@ def ranked_chart(f, objective):
     cost_text = base.mark_text(align='left', dx=6, fontSize=12).encode(
         x=cost_x, y=y, text=alt.Text('Total_Simulated_Cost:Q', format='$,.0f'),
         color=alt.condition(alt.datum.Role == 'Recommended', alt.value(COLORS['text']), alt.value(COLORS['muted'])))
-    cost = (bars + cost_text).properties(width=360)
+    cost = (bars + cost_text)
 
     lo, hi = f.Fill_Rate.min(), f.Fill_Rate.max()
     pad = max((hi - lo) * .25, .0005)
@@ -65,9 +65,9 @@ def ranked_chart(f, objective):
     fill_text = base.mark_text(align='left', dx=10, fontSize=12).encode(
         x=fill_x, y=y_hidden, text=alt.Text('Fill_Rate:Q', format='.2%'),
         color=alt.condition(alt.datum.Role == 'Recommended', alt.value(COLORS['text']), alt.value(COLORS['muted'])))
-    fill = (stem + dot + fill_text).properties(width=250)
+    fill = (stem + dot + fill_text)
 
-    return _style(alt.hconcat(cost, fill, spacing=36).resolve_scale(color='shared'))
+    return _style(cost), _style(fill)
 
 
 def quadrant_chart(f, baseline):
@@ -122,5 +122,8 @@ def render_model_chart(result, recommended, inspected, objective='Minimize Total
         st.altair_chart(quadrant_chart(f, baseline), width='stretch', theme=None)
         st.caption('Each model relative to the four-week moving average at the origin · green: Pareto candidates · hover for details')
     else:
-        st.altair_chart(ranked_chart(f, objective), width='stretch', theme=None)
+        cost, fill = ranked_chart(f, objective)
+        left, right = st.columns([1.7, 1], gap='medium')
+        left.altair_chart(cost, width='stretch', theme=None)
+        right.altair_chart(fill, width='stretch', theme=None)
         st.caption('Green: recommended · ◆ Pareto-efficient · hover a row for details')

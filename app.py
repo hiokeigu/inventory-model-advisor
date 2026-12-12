@@ -44,15 +44,15 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .st-key-business_inputs h3 {font-size:1.08rem!important;padding:.1rem 0 .2rem!important;font-weight:600!important;letter-spacing:-.01em}
 .st-key-business_inputs .unit-note {color:$muted!important}
 .st-key-business_inputs hr {margin:.35rem 0;border-color:rgba(98,140,100,.18)!important}
-.st-key-business_inputs [role="radiogroup"] {gap:.15rem;display:flex;flex-direction:column;align-items:stretch;width:100%}
+.st-key-business_objective [role="radiogroup"] {gap:.15rem;display:flex;flex-direction:column;align-items:stretch;width:100%}
 .st-key-business_objective, .st-key-business_objective > div, .st-key-business_objective [role="radiogroup"] {width:100%!important;max-width:none!important}
-.st-key-business_inputs [role="radiogroup"] > div, .st-key-business_inputs [role="radiogroup"] > div > label {width:100%!important;max-width:none!important}
-.st-key-business_inputs [role="radiogroup"] > div {padding:.4rem .6rem;border-radius:10px;margin:0;width:100%;box-sizing:border-box}
-.st-key-business_inputs [role="radiogroup"] > div:has(input:checked) {background:rgba(98,140,100,.22)}
-.st-key-business_inputs [role="radiogroup"] > div:hover {background:rgba(98,140,100,.12)}
-.st-key-business_inputs [role="radiogroup"] label > div:first-child {background:transparent!important;border:1.5px solid rgba(98,140,100,.55)!important;box-shadow:none!important}
-.st-key-business_inputs [role="radiogroup"] div:has(input:checked) label > div:first-child {border-color:$primary!important;background:radial-gradient(circle,$primary 0 3.5px,transparent 4px)!important}
-.st-key-business_inputs [role="radiogroup"] label > div:first-child > div {display:none}
+.st-key-business_objective [role="radiogroup"] > div, .st-key-business_objective [role="radiogroup"] > div > label {width:100%!important;max-width:none!important}
+.st-key-business_objective [role="radiogroup"] > div {padding:.4rem .6rem;border-radius:10px;margin:0;width:100%;box-sizing:border-box}
+.st-key-business_objective [role="radiogroup"] > div:has(input:checked) {background:rgba(98,140,100,.22)}
+.st-key-business_objective [role="radiogroup"] > div:hover {background:rgba(98,140,100,.12)}
+.st-key-business_objective [role="radiogroup"] label > div:first-child {background:transparent!important;border:1.5px solid rgba(98,140,100,.55)!important;box-shadow:none!important}
+.st-key-business_objective [role="radiogroup"] div:has(input:checked) label > div:first-child {border-color:$primary!important;background:radial-gradient(circle,$primary 0 3.5px,transparent 4px)!important}
+.st-key-business_objective [role="radiogroup"] label > div:first-child > div {display:none}
 .st-key-business_inputs [data-testid="stNumberInputContainer"] *, .st-key-lead_time_weekly * {background-color:transparent!important}
 .st-key-business_inputs [data-testid="stNumberInputContainer"], .st-key-lead_time_weekly [data-baseweb="select"] {
   background:rgba(255,255,255,.72)!important;border:1px solid rgba(98,140,100,.26)!important;border-radius:11px!important;box-shadow:none}
