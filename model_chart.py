@@ -119,11 +119,11 @@ def render_model_chart(result, recommended, inspected, objective='Minimize Total
     """Ranked view for the cost and service objectives; trade-off quadrant for Balanced (Pareto)."""
     f = _frame(result, recommended, baseline)
     if objective == 'Balanced (Pareto)':
+        st.caption('*Each model relative to the four-week moving average at the origin · green: Pareto candidates · hover for details*')
         st.altair_chart(quadrant_chart(f, baseline), width='stretch', theme=None)
-        st.caption('Each model relative to the four-week moving average at the origin · green: Pareto candidates · hover for details')
     else:
+        st.caption('*Green: recommended · ◆ Pareto-efficient · hover a row for details*')
         cost, fill = ranked_chart(f, objective)
         left, right = st.columns([1.7, 1], gap='medium')
         left.altair_chart(cost, width='stretch', theme=None)
         right.altair_chart(fill, width='stretch', theme=None)
-        st.caption('Green: recommended · ◆ Pareto-efficient · hover a row for details')
