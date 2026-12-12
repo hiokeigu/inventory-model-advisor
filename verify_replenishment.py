@@ -95,7 +95,7 @@ with patch('scipy.optimize.linprog',wraps=linprog) as lp, patch.object(st,'downl
     # Draft edits never change B. Apply changes each week's LP and keeps the saved A fixed.
     app.number_input(key='budget_multiplier').set_value(.75).run()
     assert app.session_state.applied_simulation['parameters'][4]==1.25 and lp.call_count==count
-    app.button[0].click().run()
+    app.button(key='apply_changes').click().run()
     assert not app.exception and not app.error
     assert lp.call_count>count
     count=lp.call_count

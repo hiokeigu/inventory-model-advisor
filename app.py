@@ -8,42 +8,61 @@ from model_chart import render_model_chart
 from plan_views import render_plan_comparison, render_weekly_plan
 from theme import css
 
-st.set_page_config(page_title='Inventory Model Advisor', page_icon='◌', layout='wide', menu_items={'Get Help':None,'Report a bug':None,'About':None})
+st.set_page_config(page_title='Inventory Model Advisor', page_icon='◌', layout='wide', initial_sidebar_state=380, menu_items={'Get Help':None,'Report a bug':None,'About':None})
 st.markdown(css('''<style>
 .stApp {color:$text;background:
-  radial-gradient(340px 300px at 150px 330px, rgba(110,150,100,.30), transparent 70%),
-  radial-gradient(320px 300px at 260px 760px, rgba(160,196,150,.32), transparent 70%),
-  radial-gradient(260px 220px at 420px 180px, rgba(226,214,180,.35), transparent 70%),
+  radial-gradient(420px 360px at 120px 260px, rgba(110,150,100,.32), transparent 70%),
+  radial-gradient(380px 340px at 300px 780px, rgba(160,196,150,.34), transparent 70%),
+  radial-gradient(300px 240px at 380px 120px, rgba(226,214,180,.40), transparent 70%),
   $bg fixed}
 [data-testid="stAppViewContainer"], [data-testid="stMain"], .stMain, [data-testid="stMainBlockContainer"] {background:transparent!important}
-header[data-testid="stHeader"], [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], #MainMenu, footer {display:none!important}
-.block-container {max-width:1440px;padding-top:1.2rem}
+header[data-testid="stHeader"] {background:transparent!important}
+[data-testid="stToolbarActions"], [data-testid="stMainMenu"], [data-testid="stAppDeployButton"], [data-testid="stDecoration"], #MainMenu, footer {display:none!important}
+.block-container {max-width:1440px;padding-top:1.6rem}
 h1,h2,h3,h4 {font-weight:500!important;letter-spacing:-.03em}
 h1 {font-family:Georgia,serif;font-size:2.6rem!important;padding-bottom:.4rem!important}
 h4 {font-size:1.05rem!important;padding:.2rem 0 0!important}
-.st-key-business_inputs {background:linear-gradient(155deg,rgba(255,255,255,.72),rgba(255,255,255,.38));
-  -webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);
-  border:1px solid rgba(255,255,255,.85);border-radius:20px;padding:20px 20px 22px;
-  box-shadow:0 10px 36px rgba(41,60,48,.10),0 1px 2px rgba(41,60,48,.06),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(98,123,90,.08)}
-.st-key-business_inputs [data-baseweb="input"], .st-key-business_inputs [data-baseweb="select"] > div,
-.st-key-business_inputs [data-testid="stSegmentedControl"] button:not([kind$$="Active"]) {background:rgba(255,255,255,.62)!important;border-color:rgba(41,60,48,.10)!important}
-.st-key-business_inputs [data-baseweb="input"] > div, .st-key-business_inputs [data-baseweb="input"] input, .st-key-business_inputs [data-testid="stNumberInputStepDown"], .st-key-business_inputs [data-testid="stNumberInputStepUp"] {background:transparent!important}
-.st-key-business_inputs hr {border-color:rgba(41,60,48,.08)}
+
+/* Green liquid-glass sidebar: floats over the page glow, collapsible with the native control. */
+section[data-testid="stSidebar"] {background:transparent!important;border:0!important}
+[data-testid="stSidebarContent"] {margin:14px 0 14px 14px;height:calc(100vh - 28px);border-radius:24px;
+  background:linear-gradient(160deg,rgba(86,116,82,.80) 0%,rgba(72,98,70,.72) 50%,rgba(104,140,98,.66) 100%)!important;
+  -webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
+  border:1px solid rgba(255,255,255,.38);
+  box-shadow:0 18px 50px rgba(41,60,48,.22),inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.08),inset 0 -18px 40px rgba(30,48,32,.12)}
+[data-testid="stSidebarHeader"] {padding:.6rem .8rem 0}
+[data-testid="stSidebarCollapseButton"] button, [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button {color:#ffffff!important}
+[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button {background:$primary!important;border-radius:10px!important;color:#fff!important}
+[data-testid="stSidebarUserContent"] {padding:0 1.1rem 1.4rem}
+.st-key-business_inputs, .st-key-business_inputs p, .st-key-business_inputs label, .st-key-business_inputs h3,
+.st-key-business_inputs [data-testid="stMarkdownContainer"], .st-key-business_inputs .unit-note {color:#ffffff!important}
+.st-key-business_inputs .unit-note {opacity:.78}
+.st-key-business_inputs [data-testid="stTooltipIcon"] svg {color:rgba(255,255,255,.75)!important;stroke:rgba(255,255,255,.75)!important}
 .st-key-business_inputs [data-testid="stVerticalBlock"] {gap:.45rem}
 .st-key-business_inputs h3 {font-size:1.15rem!important;padding:.1rem 0 .2rem!important}
-.st-key-business_inputs hr {margin:.35rem 0;}
-.st-key-business_inputs [data-testid="stSegmentedControl"] button {border-radius:16px;font-size:.72rem;padding:2px 7px;min-height:28px;white-space:nowrap}
-.st-key-business_inputs [data-testid="stNumberInput"] input {border-radius:20px}
-.unit-note {font-weight:400;color:$muted;font-size:.82rem}
+.st-key-business_inputs hr {margin:.35rem 0;border-color:rgba(255,255,255,.22)!important}
+.st-key-business_inputs [data-baseweb="radio"] > div:first-child {background:rgba(255,255,255,.25)!important;border-color:rgba(255,255,255,.7)!important}
+.st-key-business_inputs [data-baseweb="input"], .st-key-business_inputs [data-baseweb="select"] > div {background:rgba(255,255,255,.88)!important;border:1px solid rgba(255,255,255,.6)!important;border-radius:14px!important}
+.st-key-business_inputs [data-baseweb="input"] > div, .st-key-business_inputs [data-baseweb="input"] input, .st-key-business_inputs [data-testid="stNumberInputStepDown"], .st-key-business_inputs [data-testid="stNumberInputStepUp"] {background:transparent!important;color:$text!important}
+.st-key-business_inputs [data-baseweb="select"] div {color:$text!important}
+.st-key-business_inputs button[aria-checked] {border-radius:16px!important;font-size:.72rem;padding:2px 9px!important;min-height:28px;white-space:nowrap;
+  background:rgba(255,255,255,.14)!important;border-color:rgba(255,255,255,.42)!important;color:#ffffff!important}
+.st-key-business_inputs button[aria-checked] p, .st-key-business_inputs button[aria-checked] [data-testid="stMarkdownContainer"] {color:#ffffff!important;font-size:.74rem}
+.st-key-business_inputs button[aria-checked="true"] p, .st-key-business_inputs button[aria-checked="true"] [data-testid="stMarkdownContainer"] {color:$primary!important}
+.st-key-business_inputs button[aria-checked="true"] {background:rgba(255,255,255,.94)!important;color:$primary!important;border-color:rgba(255,255,255,.94)!important;font-weight:600}
+.st-key-business_inputs .stButton button[kind="primary"] {background:#ffffff!important;color:$primary!important;border:0;border-radius:14px;font-weight:600;
+  box-shadow:0 4px 14px rgba(30,48,32,.18)}
+.st-key-business_inputs .stButton button[kind="primary"] p {color:$primary!important}
+
+.unit-note {font-weight:400;font-size:.82rem}
 .eyebrow {font-size:.72rem;letter-spacing:.14em;color:$muted;text-transform:uppercase;margin-bottom:.15rem}
 .recommendation {font-size:1.55rem;line-height:1.3;color:$text;font-family:Georgia,serif}
 .recommendation.multiple {font-size:1.2rem}
-.recommendation span {font-family:inherit;font-size:.95rem;color:$muted;letter-spacing:.02em;margin-right:.5rem;font-family:system-ui,sans-serif}
-[data-testid="stMetric"] {background:$card;border:1px solid $border;border-radius:14px;padding:14px 14px 10px;box-shadow:0 1px 3px rgba(41,60,48,.05)}
+.recommendation span {font-size:.95rem;color:$muted;letter-spacing:.02em;margin-right:.5rem;font-family:system-ui,sans-serif}
+[data-testid="stMetric"] {background:rgba(255,255,255,.85);border:1px solid $border;border-radius:14px;padding:14px 14px 10px;box-shadow:0 1px 3px rgba(41,60,48,.05)}
 [data-testid="stMetricLabel"] {font-size:.78rem;color:$muted}
 [data-testid="stMetricValue"] {font-family:Georgia,serif;font-size:clamp(1.35rem,2.1vw,2.2rem)}
 [data-testid="stMetricDelta"] {font-size:.76rem}
-.stButton button[kind="primary"] {background:$primary;color:white;border:0;border-radius:10px}
 [data-testid="stExpander"] details {border-color:$rule}
 </style>'''), unsafe_allow_html=True)
 
@@ -70,30 +89,32 @@ def calculate(parameters, revision):
         budget_per_week=budget_fixed,include_plans=True)
 
 # Stored option values stay unchanged; only the on-screen labels are shortened.
-SHORT_LABELS={'% / Year':'% / yr','$/Unit/Week':'$/unit/wk','% of Gross Profit':'% profit',
-              '$/Unit':'$/unit','Multiplier':'× ref','$/Week':'$/wk'}
+SHORT_LABELS={'% / Year':'% / yr','$/Unit/Week':'$ / wk','% of Gross Profit':'% GP',
+              '$/Unit':'$ / unit','Multiplier':'× ref','$/Week':'$ / wk'}
 
-def field(title, help_text, note=None):
-    st.markdown(f'**{title}**' + (f' <span class="unit-note">{note}</span>' if note else ''), help=help_text, unsafe_allow_html=True)
-
-def unit_row(title, options, key):
-    """Value box on the left, unit switch on the right. Stored option values are unchanged."""
-    value, switch = st.columns([0.95, 1.15], vertical_alignment='center')
-    mode = switch.segmented_control(title+' units', options, default=options[0],
-                                    selection_mode='single', required=True,
-                                    format_func=SHORT_LABELS.get,
-                                    label_visibility='collapsed', key=key)
-    return mode, value
+def field(title, help_text, options=None, key=None, note=None):
+    """Header row: title with tooltip on the left; unit switch or unit note on the right."""
+    heading, side = st.columns([1.25, 1], vertical_alignment='center')
+    heading.markdown(f'**{title}**', help=help_text)
+    if options:
+        return side.segmented_control(title+' units', options, default=options[0],
+                                      selection_mode='single', required=True,
+                                      format_func=SHORT_LABELS.get,
+                                      label_visibility='collapsed', key=key)
+    if note:
+        side.markdown(f'<div class="unit-note" style="text-align:right">{note}</div>', unsafe_allow_html=True)
+    return None
 
 st.title('Inventory Model Advisor')
-inputs_column,results_column=st.columns([3,7.4],gap='large')
+results_column=st.container()
 
-with inputs_column, st.container(key='business_inputs'):
+with st.sidebar, st.container(key='business_inputs'):
     st.markdown('### Business Objective')
     objective=st.radio('Business Objective',['Minimize Total Operating Cost','Maximize Fill Rate','Balanced (Pareto)'],label_visibility='collapsed',key='business_objective')
     st.markdown('### Business Inputs')
-    field('Holding Cost','% mode: annual share of each SKU’s estimated purchase cost, charged weekly (÷ 52). $ mode: one weekly charge per unit for all SKUs.')
-    holding_mode,box=unit_row('Holding Cost',['% / Year','$/Unit/Week'],'holding_unit_tabs')
+    holding_mode=field('Holding Cost','% / yr: annual share of each SKU’s estimated purchase cost, charged weekly (÷ 52). $ / wk: one weekly charge per unit for all SKUs.',
+                       ['% / Year','$/Unit/Week'],'holding_unit_tabs')
+    box=st
     carry=.15
     holding_fixed=None
     if holding_mode=='% / Year':
@@ -101,8 +122,9 @@ with inputs_column, st.container(key='business_inputs'):
     else:
         holding_fixed=box.number_input('Holding Cost ($/Unit/Week)',min_value=0.,value=.10,step=.01,key='holding_fixed',label_visibility='collapsed')
     st.divider()
-    field('Stockout Penalty','% mode: share of each SKU’s estimated gross profit (assumed 33.18% margin) per unmet unit. $ mode: one charge per unmet unit for all SKUs.')
-    penalty_mode,box=unit_row('Stockout Penalty',['% of Gross Profit','$/Unit'],'penalty_unit_tabs')
+    penalty_mode=field('Stockout Penalty','% GP: share of each SKU’s estimated gross profit (assumed 33.18% margin) per unmet unit. $ / unit: one charge per unmet unit for all SKUs.',
+                       ['% of Gross Profit','$/Unit'],'penalty_unit_tabs')
+    box=st
     penalty=.5
     penalty_fixed=None
     if penalty_mode=='% of Gross Profit':
@@ -110,23 +132,24 @@ with inputs_column, st.container(key='business_inputs'):
     else:
         penalty_fixed=box.number_input('Stockout Penalty ($/Unit)',min_value=0.,value=10.,step=1.,key='penalty_fixed',label_visibility='collapsed')
     st.divider()
-    field('Current Inventory','Starting stock = historical average weekly demand × this multiplier. A DataCo demo assumption, not observed company stock.',
-          note='× avg weekly demand')
+    field('Inventory','Starting stock = historical average weekly demand × this multiplier. A DataCo demo assumption, not observed company stock.',
+          note='× avg demand')
     initial=st.number_input('Current Inventory (× Average Weekly Demand)',min_value=0.,value=1.,step=.25,key='current_inventory',label_visibility='collapsed')
     st.divider()
-    lead_label, lead_control = st.columns([1, 1.25], vertical_alignment='center')
+    lead_label, lead_control = st.columns([1, 1], vertical_alignment='center')
     lead_label.markdown('**Lead Time**', help='Whole weeks between placing an order and receiving it. The simulation runs in weekly steps.')
     lead=lead_control.selectbox('Lead Time',[1,2,3],format_func=lambda value:f'{value} week'+('s' if value!=1 else ''),key='lead_time_weekly',label_visibility='collapsed')
     st.divider()
-    field('Purchasing Budget','× mode: multiple of the previous four weeks’ average demand, valued at purchase cost. $ mode: a fixed cap on weekly order spend.')
-    budget_mode,box=unit_row('Purchasing Budget',['Multiplier','$/Week'],'budget_unit_tabs')
+    budget_mode=field('Budget','× ref: multiple of the previous four weeks’ average demand, valued at purchase cost. $ / wk: a fixed cap on weekly order spend.',
+                      ['Multiplier','$/Week'],'budget_unit_tabs')
+    box=st
     budget=1.25
     budget_fixed=None
     if budget_mode=='Multiplier':
         budget=box.number_input('Purchasing Budget (× Recent Weekly Cost)',min_value=0.,value=1.25,step=.05,key='budget_multiplier',label_visibility='collapsed')
     else:
         budget_fixed=box.number_input('Purchasing Budget ($/Week)',min_value=0.,value=10000.,step=100.,key='budget_fixed',label_visibility='collapsed')
-    submitted=st.button('Apply Changes',type='primary',width='stretch')
+    submitted=st.button('Apply Changes',type='primary',width='stretch',key='apply_changes')
     draft_parameters=(carry,penalty,initial,lead,budget,holding_fixed,penalty_fixed,budget_fixed)
 
 with results_column:
