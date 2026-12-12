@@ -216,7 +216,7 @@ with results_column:
              money_delta(row.Final_Inventory_Value-reference.Final_Inventory_Value),delta_color='off')
 
     st.markdown('#### Model comparison')
-    render_model_chart(result, candidates.Model.tolist(), row.Model)
+    render_model_chart(result, candidates.Model.tolist(), row.Model, objective, engine.BASELINE)
     with st.expander('All models · table'):
         table=result[['Model','Total_Simulated_Cost','Fill_Rate','Final_Inventory_Value','Pareto']].rename(columns={'Total_Simulated_Cost':'Total Operating Cost','Fill_Rate':'Fill Rate','Final_Inventory_Value':'Ending Inventory Value','Pareto':'Pareto efficient'})
         # Default order: recommended model(s) first, then operating cost ascending. Headers re-sort in the browser.
