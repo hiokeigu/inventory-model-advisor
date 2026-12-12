@@ -11,7 +11,8 @@ with patch('scipy.optimize.linprog', wraps=linprog) as optimizer:
         assert not app.error, [x.value for x in app.error]
         assert len(app.metric)==5
     healthy()
-    assert app.metric[0].value=='$17,734.61'
+    assert app.metric[0].value=='$17.7K'  # compact card; exact value is in the card's help tooltip
+    assert '$17,734.61' in app.metric[0].help
     assert app.metric[1].value=='99.02%'
     assert app.selectbox(key='lead_time_weekly').options==['1 week','2 weeks','3 weeks']
     last_week=app.session_state.applied_simulation['plans'].Week.max()

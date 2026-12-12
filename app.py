@@ -68,11 +68,14 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .st-key-business_inputs .stButton button[kind="primary"] p {color:$text!important;font-weight:600}
 
 .unit-note {font-weight:400;font-size:.82rem}
-.eyebrow {font-size:.72rem;letter-spacing:.14em;color:$muted;text-transform:uppercase;margin-bottom:.15rem}
-.recommendation {font-size:1.55rem;line-height:1.3;color:$text;font-family:Georgia,serif}
-.recommendation.multiple {font-size:1.2rem}
-.recommendation span {font-size:.95rem;color:$muted;letter-spacing:.02em;margin-right:.5rem;font-family:system-ui,sans-serif}
-[data-testid="stMetric"] {background:rgba(255,255,255,.85);border:1px solid $border;border-radius:14px;padding:14px 14px 10px;box-shadow:0 1px 3px rgba(41,60,48,.05)}
+.eyebrow {font-size:.72rem;letter-spacing:.14em;color:$muted;text-transform:uppercase;margin:-.2rem 0 1.1rem}
+.st-key-rec_card {background:$highlight;border:1px solid rgba(98,140,100,.35);border-radius:14px;padding:12px 14px 10px;min-height:118px;gap:.5rem!important}
+.st-key-rec_card [data-testid="stMarkdownContainer"] {margin:0!important}
+.rec-label {font-size:.78rem;color:#4f7a52}
+.rec-name {font-family:Georgia,serif;font-size:1.3rem;line-height:1.2;color:$highlight_text;margin:.15rem 0}
+.rec-note {font-size:.76rem;color:#4f7a52}
+.st-key-rec_card [data-baseweb="select"] > div {background:rgba(255,255,255,.7)!important;border-color:rgba(98,140,100,.35)!important;min-height:34px}
+[data-testid="stMetric"] {min-height:118px;background:rgba(255,255,255,.85);border:1px solid $border;border-radius:14px;padding:12px 14px 10px;box-shadow:0 1px 3px rgba(41,60,48,.05)}
 [data-testid="stMetricLabel"] {font-size:.78rem;color:$muted}
 [data-testid="stMetricValue"] {font-family:Georgia,serif;font-size:clamp(1.35rem,2.1vw,2.2rem)}
 [data-testid="stMetricDelta"] {font-size:.76rem}
@@ -192,28 +195,40 @@ with results_column:
     label='Recommended' if len(candidates)==1 else ('Pareto candidates' if objective=='Balanced (Pareto)' else 'Recommended · tie')
 
     st.markdown('<div class="eyebrow">DataCo historical simulation · Apr 3 – Sep 25, 2017 · 26 weeks</div>',unsafe_allow_html=True)
-    names=' · '.join(escape(x) for x in candidates.Model)
-    if len(candidates)>1:
-        line, picker = st.columns([2.6, 1], vertical_alignment='center')
-        line.markdown(f'<div class="recommendation multiple"><span>{label}</span>{names}</div>',unsafe_allow_html=True)
-        chosen=picker.selectbox('Inspect candidate metrics',candidates.Model.tolist(),label_visibility='collapsed')
-        row=candidates.loc[candidates.Model==chosen].iloc[0]
-    else:
-        st.markdown(f'<div class="recommendation"><span>{label}</span>{names}</div>',unsafe_allow_html=True)
-        row=candidates.iloc[0]
+
+    def compact(value, signed=False):
+        """$17.4K-style display; exact figures stay in tooltips, the chart, the table and CSVs."""
+        size=abs(value)
+        text=f'${size/1e6:.2f}M' if size>=1e6 else f'${size/1e3:.1f}K' if size>=1e3 else f'${size:,.0f}'
+        return ('-' if value<0 else '+' if signed else '')+text
+
+    # Header row: recommendation card plus three KPI cards.
+    rec_col,a,b,c=st.columns([1.15,1,1,1],gap='small')
+    with rec_col, st.container(key='rec_card'):
+        if len(candidates)>1:
+            note=f'{len(candidates)} Pareto candidates' if objective=='Balanced (Pareto)' else f'Recommended · {len(candidates)} models tie exactly'
+            st.markdown(f'<div class="rec-label">{note}</div>',unsafe_allow_html=True)
+            chosen=st.selectbox('Inspect candidate metrics',candidates.Model.tolist(),label_visibility='collapsed')
+            row=candidates.loc[candidates.Model==chosen].iloc[0]
+        else:
+            row=candidates.iloc[0]
+            note='Lowest operating cost' if objective=='Minimize Total Operating Cost' else 'Highest fill rate'
+            st.markdown(f'<div class="rec-label">{label}</div><div class="rec-name">{escape(row.Model)}</div><div class="rec-note">{note}</div>',unsafe_allow_html=True)
 
     # KPI deltas use the four-week baseline from the same applied simulation.
     reference=result.set_index('Model').loc[engine.BASELINE]
     is_baseline=row.Model==engine.BASELINE
     def money_delta(value):
-        return None if is_baseline else f'{"-" if value<0 else "+"}${abs(value):,.2f} vs 4-wk avg'
-    a,b,c=st.columns(3)
-    a.metric('Estimated Total Operating Cost',f'${row.Total_Simulated_Cost:,.2f}',
-             money_delta(row.Total_Simulated_Cost-reference.Total_Simulated_Cost),delta_color='inverse')
+        return None if is_baseline else f'{compact(value, signed=True)} vs 4-wk avg'
+    a.metric('Total Operating Cost',compact(row.Total_Simulated_Cost),
+             money_delta(row.Total_Simulated_Cost-reference.Total_Simulated_Cost),delta_color='inverse',
+             help=f'Exact: ${row.Total_Simulated_Cost:,.2f} (holding cost + stockout penalty over 26 weeks)')
     b.metric('Fill Rate',f'{row.Fill_Rate:.2%}',
-             None if is_baseline else f'{100*(row.Fill_Rate-reference.Fill_Rate):+.2f} pp vs 4-wk avg')
-    c.metric('Ending Inventory Value',f'${row.Final_Inventory_Value:,.2f}',
-             money_delta(row.Final_Inventory_Value-reference.Final_Inventory_Value),delta_color='off')
+             None if is_baseline else f'{100*(row.Fill_Rate-reference.Fill_Rate):+.2f} pp vs 4-wk avg',
+             help=f'Exact: {row.Fill_Rate:.4%} of recorded demand filled')
+    c.metric('Ending Inventory Value',compact(row.Final_Inventory_Value),
+             money_delta(row.Final_Inventory_Value-reference.Final_Inventory_Value),delta_color='off',
+             help=f'Exact: ${row.Final_Inventory_Value:,.2f} of stock left at purchase cost; reported separately from operating cost')
 
     st.markdown('#### Model comparison')
     render_model_chart(result, candidates.Model.tolist(), row.Model, objective, engine.BASELINE)
