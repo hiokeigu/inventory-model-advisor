@@ -99,37 +99,35 @@ def product_table(frame, week, sources, key):
     if not selected or selected[0] >= len(frame):
         return
     item = frame.iloc[selected[0]]
-    st.markdown(f'**SKU {item["SKU"]} · {item["Product name"]}**')
-    st.caption(f'Decision on {week:%b %d, %Y}. Projected stock includes previously scheduled arrivals and deducts expected use during lead time.')
+    st.markdown(f'**SKU {item["SKU"]} · {item["Product name"]}** · decision on {week:%b %d, %Y}')
     decision, outcome = sku_details(item['SKU'], week, sources)
     st.table(decision)
     with st.expander('What happened in the arrival week?'):
-        st.caption('Recorded orders are historical. Fulfillment is simulated using all stock available in the arrival week.')
         st.table(outcome)
 
 
 def render_weekly_plan(plans, model, parameters):
-    st.subheader('Selected-week replenishment')
-    st.caption(f'{model} · Historical DataCo order decisions')
+    st.caption(f'{model} · simulated decisions from the historical replay, not live purchase orders')
     selectable = plans.loc[plans.Order_Allowed, 'Week'].unique()
-    week = choose_week(plans.Week.unique(), selectable, 'plan_week', 'Simulation week')
+    pick, a, b = st.columns([1.1, 1, 1], vertical_alignment='bottom')
+    with pick:
+        week = choose_week(plans.Week.unique(), selectable, 'plan_week', 'Simulation week')
     plan = plans.loc[plans.Week.eq(week)].sort_values([UNITS, 'SKU'], ascending=[False, True])
     spend = plan[SPEND].sum()
     budget = plan.Weekly_Purchasing_Budget.iloc[0]
     assert spend <= budget + 1e-5
-    a, b = st.columns(2)
     a.metric('Total Replenishment Units', f'{plan[UNITS].sum():,.2f}')
     b.metric('Estimated Purchase Cost', f'${spend:,.2f}')
-    st.caption(rf'Weekly budget \${budget:,.2f} · Unspent \${max(0, budget - spend):,.2f} · Simulated quantities may be fractional.')
     if not plan.Order_Allowed.any():
         st.info('An order placed this week would arrive after the replay ends.')
-    st.caption('Select the checkbox beside a SKU to see its stock, forecast and arrival-week outcome.')
+    st.caption(rf'Weekly budget \${budget:,.2f} · unspent \${max(0, budget - spend):,.2f} · quantities may be fractional · select a row for SKU details')
     display = plan[list(PLAN_COLUMNS)].rename(columns=PLAN_COLUMNS)
     product_table(display, week, {model: plans}, f'orders_{week:%Y%m%d}_{model}_{hash(parameters)}')
     export = plan.drop(columns=['Recorded_Order_Units', 'Simulated_Fulfilled_Units', 'Simulated_Unmet_Units'])
     export = export.assign(Context='Historical DataCo simulation. Quantities reflect information available at the ordering decision.')
     st.download_button('Download replenishment plan CSV', export.to_csv(index=False),
-                       f'replenishment_{week:%Y-%m-%d}_{model.replace(" ", "_")}.csv', 'text/csv')
+                       f'replenishment_{week:%Y-%m-%d}_{model.replace(" ", "_")}.csv', 'text/csv',
+                       type='tertiary', icon=':material/download:')
 
 
 def settings(parameters):
@@ -178,8 +176,7 @@ def compare_table(measures):
 
 
 def render_plan_comparison(applied):
-    st.subheader('Compare replenishment plans')
-    st.caption('Both plans use Poisson Regression. Plan A is saved in this session. Plan B uses the last applied settings for all 26 weeks.')
+    st.caption('Poisson Regression under two sets of inputs. Plan A is saved for this session; Plan B is the currently applied settings.')
     saved = st.session_state.get('plan_a')
     if saved is not None and saved['revision'] != applied['revision']:
         del st.session_state['plan_a']
@@ -191,11 +188,12 @@ def render_plan_comparison(applied):
             'revision': applied['revision'], 'parameters': applied['parameters'],
             'metrics': current_metric.copy(), 'plans': current_plans.copy(),
         }
-    save, clear = st.columns(2)
+    buttons = st.container(horizontal=True, gap='small')
+    save = clear = buttons
     save.button('Save current settings as Plan A' if saved is None else 'Replace Plan A with current settings',
                 key='save_plan_a', on_click=save_current)
     if saved is None:
-        st.info('Save a starting plan, then change a business input and select Apply Changes to compare.')
+        st.info('Save Plan A, then change an input and click Apply Changes to create Plan B.')
         return
     clear.button('Clear Plan A', key='clear_plan_a', on_click=st.session_state.pop, args=('plan_a', None))
 
@@ -204,13 +202,13 @@ def render_plan_comparison(applied):
     if different.any():
         st.table(assumptions.loc[different])
     else:
-        st.caption('The applied settings are identical. Edit an input and select Apply Changes to create a different Plan B.')
+        st.caption('Plan A and Plan B use identical settings.')
     if different[['Holding cost', 'Stockout penalty']].any():
-        st.caption('Operating cost in each plan uses its own unit charges. The cost difference includes that change in valuation.')
+        st.caption('Each plan’s operating cost uses its own cost rates.')
 
     a, b = saved['metrics'], current_metric
     full_a, full_b = saved['plans'], current_plans
-    st.markdown('#### 26-week performance')
+    st.markdown('**26-week performance**')
     compare_table([
         ('Simulated operating cost', a.Total_Simulated_Cost, b.Total_Simulated_Cost, 'money'),
         ('Fill rate', a.Fill_Rate, b.Fill_Rate, 'rate'),
@@ -218,9 +216,10 @@ def render_plan_comparison(applied):
         ('Purchase spend', full_a[SPEND].sum(), full_b[SPEND].sum(), 'money'),
         ('Ending inventory value', a.Final_Inventory_Value, b.Final_Inventory_Value, 'money'),
     ])
-    st.markdown('#### Selected-week orders')
+    st.markdown('**Selected-week orders**')
     orderable = set(full_a.loc[full_a.Order_Allowed, 'Week']) & set(full_b.loc[full_b.Order_Allowed, 'Week'])
-    week = choose_week(full_b.Week.unique(), orderable, 'compare_week', 'Order week to compare')
+    with st.columns([1, 2])[0]:
+        week = choose_week(full_b.Week.unique(), orderable, 'compare_week', 'Order week to compare')
     wa = full_a.loc[full_a.Week.eq(week)]
     wb = full_b.loc[full_b.Week.eq(week)]
     compare_table([
@@ -235,7 +234,7 @@ def render_plan_comparison(applied):
     mask = changes['Change in units'].abs().gt(1e-6) | changes['Change in units'].isna()
     count = int(mask.sum())
     if count:
-        st.caption(f'{count} SKUs have different orders. Largest changes in units appear first. Select a SKU’s checkbox for details.')
+        st.caption(f'{count} SKUs have different orders, largest changes first. Select a row for details.')
     else:
         st.info('The two plans have the same order quantities for this week.')
     all_rows = st.checkbox('Include unchanged SKUs', key='include_unchanged')
@@ -247,4 +246,5 @@ def render_plan_comparison(applied):
                             Plan_A_Weekly_Budget=wa.Weekly_Purchasing_Budget.iloc[0],
                             Plan_B_Weekly_Budget=wb.Weekly_Purchasing_Budget.iloc[0])
     st.download_button('Download weekly plan comparison CSV', export.to_csv(index=False),
-                       f'poisson_plan_comparison_{week:%Y-%m-%d}.csv', 'text/csv')
+                       f'poisson_plan_comparison_{week:%Y-%m-%d}.csv', 'text/csv',
+                       type='tertiary', icon=':material/download:')

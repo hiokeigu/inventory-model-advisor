@@ -4,28 +4,33 @@ import importlib.util
 from pathlib import Path
 import streamlit as st
 from comparison_table import render_comparison
-from plan_views import comparison_summary, render_plan_comparison, render_weekly_plan
+from plan_views import render_plan_comparison, render_weekly_plan
 
 st.set_page_config(page_title='Inventory Model Advisor', page_icon='◌', layout='wide', menu_items={'Get Help':None,'Report a bug':None,'About':None})
 st.markdown('''<style>
-.stApp {background:#f8f6ef;color:#293c30} 
+.stApp {background:#f8f6ef;color:#293c30}
 header[data-testid="stHeader"], [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], #MainMenu, footer {display:none!important}
 .block-container {max-width:1440px;padding-top:1.2rem}
-h1,h2,h3 {font-weight:500!important;letter-spacing:-.035em}
-h1 {font-family:Georgia,serif;font-size:3.1rem!important}
-.st-key-business_inputs {background:#eeeee4;border:1px solid #d9dfd2;border-radius:12px;padding:20px}
-.st-key-business_inputs [data-testid="stVerticalBlock"] {gap:.65rem}
-.eyebrow {font-size:.74rem;letter-spacing:.18em;color:#6d806e;text-transform:uppercase}
-.recommendation {background:#e6eddf;border:1px solid #d8e1d0;border-radius:10px;min-height:78px;box-sizing:border-box;padding:14px 20px;display:flex;flex-direction:column;justify-content:center;gap:4px}
-.recommendation-title {font-size:1rem;line-height:1.4;color:#304c38}
-.muted {color:#758071;font-size:.9rem}
-[data-testid="stMetric"] {background:#fffdf7;border:1px solid #d9dfd2;border-radius:12px;padding:16px 12px}
-[data-testid="stMetricLabel"] {font-size:.8rem;color:#6d806e}
-[data-testid="stMetricValue"] {font-family:Georgia,serif;font-size:clamp(1.4rem,2.3vw,2.5rem)}
-.st-key-business_inputs [data-testid="stSegmentedControl"] button {border-radius:20px;font-size:.78rem;padding:4px 9px}
-.st-key-business_inputs [data-testid="stNumberInput"] input {border-radius:24px}
-.st-key-business_inputs hr {margin:.5rem 0}
-.stButton button {background:#526b50;color:white;border:0;border-radius:10px}
+h1,h2,h3,h4 {font-weight:500!important;letter-spacing:-.03em}
+h1 {font-family:Georgia,serif;font-size:2.6rem!important;padding-bottom:.4rem!important}
+h4 {font-size:1.05rem!important;padding:.2rem 0 0!important}
+.st-key-business_inputs {background:#eeeee4;border:1px solid #d9dfd2;border-radius:12px;padding:18px 18px 20px}
+.st-key-business_inputs [data-testid="stVerticalBlock"] {gap:.45rem}
+.st-key-business_inputs h3 {font-size:1.15rem!important;padding:.1rem 0 .2rem!important}
+.st-key-business_inputs hr {margin:.35rem 0}
+.st-key-business_inputs [data-testid="stSegmentedControl"] button {border-radius:16px;font-size:.72rem;padding:2px 7px;min-height:28px;white-space:nowrap}
+.st-key-business_inputs [data-testid="stNumberInput"] input {border-radius:20px}
+.unit-note {font-weight:400;color:#6d806e;font-size:.82rem}
+.eyebrow {font-size:.72rem;letter-spacing:.14em;color:#6d806e;text-transform:uppercase;margin-bottom:.15rem}
+.recommendation {font-size:1.55rem;line-height:1.3;color:#293c30;font-family:Georgia,serif}
+.recommendation.multiple {font-size:1.2rem}
+.recommendation span {font-family:inherit;font-size:.95rem;color:#6d806e;letter-spacing:.02em;margin-right:.5rem;font-family:system-ui,sans-serif}
+[data-testid="stMetric"] {background:#fffdf7;border:1px solid #d9dfd2;border-radius:12px;padding:14px 14px 10px}
+[data-testid="stMetricLabel"] {font-size:.78rem;color:#6d806e}
+[data-testid="stMetricValue"] {font-family:Georgia,serif;font-size:clamp(1.35rem,2.1vw,2.2rem)}
+[data-testid="stMetricDelta"] {font-size:.76rem}
+.stButton button[kind="primary"] {background:#526b50;color:white;border:0;border-radius:10px}
+[data-testid="stExpander"] details {border-color:#e3e6dc}
 </style>''', unsafe_allow_html=True)
 
 ENGINE_PATH=Path(__file__).with_name('engine.py')
@@ -50,55 +55,67 @@ def calculate(parameters, revision):
         holding_per_unit_week=holding_fixed,penalty_per_unit=penalty_fixed,
         budget_per_week=budget_fixed,include_plans=True)
 
+# Stored option values stay unchanged; only the on-screen labels are shortened.
+SHORT_LABELS={'% / Year':'% / yr','$/Unit/Week':'$/unit/wk','% of Gross Profit':'% profit',
+              '$/Unit':'$/unit','Multiplier':'× ref','$/Week':'$/wk'}
 
-def unit_switch(title, options, key):
-    heading, switch = st.columns([1, 1.6], vertical_alignment='center')
-    heading.markdown(f'**{title}**')
-    return switch.segmented_control(title+' units', options, default=options[0],
+def field(title, help_text, note=None):
+    st.markdown(f'**{title}**' + (f' <span class="unit-note">{note}</span>' if note else ''), help=help_text, unsafe_allow_html=True)
+
+def unit_row(title, options, key):
+    """Value box on the left, unit switch on the right. Stored option values are unchanged."""
+    value, switch = st.columns([0.95, 1.15], vertical_alignment='center')
+    mode = switch.segmented_control(title+' units', options, default=options[0],
                                     selection_mode='single', required=True,
+                                    format_func=SHORT_LABELS.get,
                                     label_visibility='collapsed', key=key)
+    return mode, value
 
 st.title('Inventory Model Advisor')
-inputs_column,results_column=st.columns([3,7],gap='large')
+inputs_column,results_column=st.columns([3,7.4],gap='large')
 
 with inputs_column, st.container(key='business_inputs'):
     st.markdown('### Business Objective')
     objective=st.radio('Business Objective',['Minimize Total Operating Cost','Maximize Fill Rate','Balanced (Pareto)'],label_visibility='collapsed',key='business_objective')
     st.markdown('### Business Inputs')
-    holding_mode=unit_switch('Holding Cost',['% / Year','$/Unit/Week'],'holding_unit_tabs')
+    field('Holding Cost','% mode: annual share of each SKU’s estimated purchase cost, charged weekly (÷ 52). $ mode: one weekly charge per unit for all SKUs.')
+    holding_mode,box=unit_row('Holding Cost',['% / Year','$/Unit/Week'],'holding_unit_tabs')
     carry=.15
     holding_fixed=None
     if holding_mode=='% / Year':
-        carry=st.number_input('Holding Cost (% / Year)',min_value=0.,value=15.,step=1.,key='holding_percent',help='Annual percentage of each SKU’s estimated purchase cost; divided by 52 for weekly holding cost.')/100
+        carry=box.number_input('Holding Cost (% / Year)',min_value=0.,value=15.,step=1.,key='holding_percent',label_visibility='collapsed')/100
     else:
-        holding_fixed=st.number_input('Holding Cost ($/Unit/Week)',min_value=0.,value=.10,step=.01,key='holding_fixed',help='The same weekly dollar charge per remaining unit across SKUs.')
+        holding_fixed=box.number_input('Holding Cost ($/Unit/Week)',min_value=0.,value=.10,step=.01,key='holding_fixed',label_visibility='collapsed')
     st.divider()
-    penalty_mode=unit_switch('Stockout Penalty',['% of Gross Profit','$/Unit'],'penalty_unit_tabs')
+    field('Stockout Penalty','% mode: share of each SKU’s estimated gross profit (assumed 33.18% margin) per unmet unit. $ mode: one charge per unmet unit for all SKUs.')
+    penalty_mode,box=unit_row('Stockout Penalty',['% of Gross Profit','$/Unit'],'penalty_unit_tabs')
     penalty=.5
     penalty_fixed=None
     if penalty_mode=='% of Gross Profit':
-        penalty=st.number_input('Stockout Penalty (% of Gross Profit)',min_value=0.,value=50.,step=10.,key='penalty_percent',help='Per unmet unit: SKU estimated unit gross profit × selected percentage / 100. Gross profit uses historical DataCo selling price and the assumed 33.18% margin.')/100
+        penalty=box.number_input('Stockout Penalty (% of Gross Profit)',min_value=0.,value=50.,step=10.,key='penalty_percent',label_visibility='collapsed')/100
     else:
-        penalty_fixed=st.number_input('Stockout Penalty ($/Unit)',min_value=0.,value=10.,step=1.,key='penalty_fixed',help='Applied to every unmet unit across SKUs. SKU-specific penalties would require company data.')
+        penalty_fixed=box.number_input('Stockout Penalty ($/Unit)',min_value=0.,value=10.,step=1.,key='penalty_fixed',label_visibility='collapsed')
     st.divider()
-    st.markdown('**Current Inventory** · DataCo Demo')
-    initial=st.number_input('Current Inventory (× Average Weekly Demand)',min_value=0.,value=1.,step=.25,key='current_inventory',help='Demo starting inventory = historical average weekly recorded DataCo demand × multiplier, before simulation or first eligible SKU entry. For 10 units/week, 1.5× means 15 units. Missing calendar weeks contribute zero to this reference mean; they do not confirm zero true demand. Actual SKU inventory is a future extension.')
+    field('Current Inventory','Starting stock = historical average weekly demand × this multiplier. A DataCo demo assumption, not observed company stock.',
+          note='× avg weekly demand')
+    initial=st.number_input('Current Inventory (× Average Weekly Demand)',min_value=0.,value=1.,step=.25,key='current_inventory',label_visibility='collapsed')
     st.divider()
-    lead=st.selectbox('Lead Time',[1,2,3],format_func=lambda value:f'{value} week'+('s' if value!=1 else ''),key='lead_time_weekly')
+    lead_label, lead_control = st.columns([1, 1.25], vertical_alignment='center')
+    lead_label.markdown('**Lead Time**', help='Whole weeks between placing an order and receiving it. The simulation runs in weekly steps.')
+    lead=lead_control.selectbox('Lead Time',[1,2,3],format_func=lambda value:f'{value} week'+('s' if value!=1 else ''),key='lead_time_weekly',label_visibility='collapsed')
     st.divider()
-    budget_mode=unit_switch('Purchasing Budget',['Multiplier','$/Week'],'budget_unit_tabs')
+    field('Purchasing Budget','× mode: multiple of the previous four weeks’ average demand, valued at purchase cost. $ mode: a fixed cap on weekly order spend.')
+    budget_mode,box=unit_row('Purchasing Budget',['Multiplier','$/Week'],'budget_unit_tabs')
     budget=1.25
     budget_fixed=None
     if budget_mode=='Multiplier':
-        budget=st.number_input('Purchasing Budget (× Recent Weekly Cost)',min_value=0.,value=1.25,step=.05,key='budget_multiplier',help='Weekly limit = multiplier × previous four calendar weeks’ average recorded DataCo demand, valued at estimated SKU purchase cost and summed across eligible SKUs. A $1,000 reference at 1.25× permits $1,250 of orders. Missing quantities contribute zero; this is a demand-based reference, not observed purchasing spend.')
+        budget=box.number_input('Purchasing Budget (× Recent Weekly Cost)',min_value=0.,value=1.25,step=.05,key='budget_multiplier',label_visibility='collapsed')
     else:
-        budget_fixed=st.number_input('Purchasing Budget ($/Week)',min_value=0.,value=10000.,step=100.,key='budget_fixed',help='This dollar amount directly caps total order purchase cost each week.')
+        budget_fixed=box.number_input('Purchasing Budget ($/Week)',min_value=0.,value=10000.,step=100.,key='budget_fixed',label_visibility='collapsed')
     submitted=st.button('Apply Changes',type='primary',width='stretch')
     draft_parameters=(carry,penalty,initial,lead,budget,holding_fixed,penalty_fixed,budget_fixed)
 
 with results_column:
-    st.subheader('26-week performance')
-    st.caption('DataCo historical simulation · Apr 3 – Sep 25, 2017')
     try:
         applied=st.session_state.get('applied_simulation',{})
         if (not applied or 'plans' not in applied or applied.get('revision')!=ENGINE_REVISION or
@@ -113,44 +130,57 @@ with results_column:
         st.error(f'Simulation unavailable: {exc}')
         st.info('No example results are substituted. See README for the required DataCo files and dependencies.')
         st.stop()
-    
+
     if objective=='Balanced (Pareto)':
         candidates=result.loc[result.Pareto]
-        label='Recommended Models'
-        reason='Pareto-efficient cost and fill-rate trade-offs under the selected conditions.'
     elif objective=='Maximize Fill Rate':
         candidates=result.loc[result.Fill_Rate==result.Fill_Rate.max()]
-        label='Recommended Model' if len(candidates)==1 else 'Recommended Models · exact tie'
-        reason='Highest estimated fill rate under the selected conditions.'
     else:
         candidates=result.loc[result.Total_Simulated_Cost==result.Total_Simulated_Cost.min()]
-        label='Recommended Model' if len(candidates)==1 else 'Recommended Models · exact tie'
-        reason='Lowest estimated total operating cost under the selected conditions.'
+    # Candidates follow the table's default order (operating cost ascending).
+    candidates=candidates.sort_values('Total_Simulated_Cost',kind='stable')
+    label='Recommended' if len(candidates)==1 else ('Pareto candidates' if objective=='Balanced (Pareto)' else 'Recommended · tie')
+
+    st.markdown('<div class="eyebrow">DataCo historical simulation · Apr 3 – Sep 25, 2017 · 26 weeks</div>',unsafe_allow_html=True)
     names=' · '.join(escape(x) for x in candidates.Model)
-    st.markdown(f'<div class="recommendation"><div class="recommendation-title"><strong>{label}:</strong> {names}</div><div class="muted">{reason}</div></div>',unsafe_allow_html=True)
     if len(candidates)>1:
-        chosen=st.selectbox('Inspect candidate metrics',candidates.Model.tolist())
+        line, picker = st.columns([2.6, 1], vertical_alignment='center')
+        line.markdown(f'<div class="recommendation multiple"><span>{label}</span>{names}</div>',unsafe_allow_html=True)
+        chosen=picker.selectbox('Inspect candidate metrics',candidates.Model.tolist(),label_visibility='collapsed')
         row=candidates.loc[candidates.Model==chosen].iloc[0]
     else:
+        st.markdown(f'<div class="recommendation"><span>{label}</span>{names}</div>',unsafe_allow_html=True)
         row=candidates.iloc[0]
+
+    # KPI deltas use the four-week baseline from the same applied simulation.
+    reference=result.set_index('Model').loc[engine.BASELINE]
+    is_baseline=row.Model==engine.BASELINE
+    def money_delta(value):
+        return None if is_baseline else f'{"-" if value<0 else "+"}${abs(value):,.2f} vs 4-wk avg'
     a,b,c=st.columns(3)
-    a.metric('Estimated Total Operating Cost',f'${row.Total_Simulated_Cost:,.2f}')
-    b.metric('Fill Rate',f'{row.Fill_Rate:.2%}')
-    c.metric('Ending Inventory Value',f'${row.Final_Inventory_Value:,.2f}')
-    st.markdown('**Poisson vs. four-week average**')
-    st.write(comparison_summary(result, engine.BASELINE))
-    weekly, compare, models = st.tabs(['Weekly replenishment', 'Compare plans A / B', 'Model comparison'], key='decision_views')
+    a.metric('Estimated Total Operating Cost',f'${row.Total_Simulated_Cost:,.2f}',
+             money_delta(row.Total_Simulated_Cost-reference.Total_Simulated_Cost),delta_color='inverse')
+    b.metric('Fill Rate',f'{row.Fill_Rate:.2%}',
+             None if is_baseline else f'{100*(row.Fill_Rate-reference.Fill_Rate):+.2f} pp vs 4-wk avg')
+    c.metric('Ending Inventory Value',f'${row.Final_Inventory_Value:,.2f}',
+             money_delta(row.Final_Inventory_Value-reference.Final_Inventory_Value),delta_color='off')
+
+    st.markdown('#### Model comparison')
+    table=result[['Model','Total_Simulated_Cost','Fill_Rate','Final_Inventory_Value','Pareto']].rename(columns={'Total_Simulated_Cost':'Total Operating Cost','Fill_Rate':'Fill Rate','Final_Inventory_Value':'Ending Inventory Value','Pareto':'Pareto efficient'})
+    # Default order: recommended model(s) first, then operating cost ascending. Headers re-sort in the browser.
+    table=(table.assign(_rank=~table.Model.isin(candidates.Model))
+                .sort_values(['_rank','Total Operating Cost'],kind='stable').drop(columns='_rank'))
+    render_comparison(table, candidates.Model.tolist())
+    st.download_button('Download comparison CSV',result.to_csv(index=False),'inventory_comparison.csv','text/csv',type='tertiary',icon=':material/download:')
+
+    weekly, compare = st.tabs(['Replenishment plan', 'Compare plans A / B'], key='decision_views')
     with weekly:
         model_plans = applied['plans'].loc[applied['plans'].Model.eq(row.Model)]
         render_weekly_plan(model_plans, row.Model, applied['parameters'])
     with compare:
         render_plan_comparison(applied)
-    with models:
-        st.subheader('Model comparison over 26 weeks')
-        table=result[['Model','Total_Simulated_Cost','Fill_Rate','Final_Inventory_Value','Pareto']].rename(columns={'Total_Simulated_Cost':'Total Operating Cost','Fill_Rate':'Fill Rate','Final_Inventory_Value':'Ending Inventory Value','Pareto':'Pareto efficient'})
-        render_comparison(table, candidates.Model.tolist())
-        st.download_button('Download current comparison',result.to_csv(index=False),'inventory_comparison.csv','text/csv')
-    with st.expander('Model Notes & Assumptions'):
+
+    with st.expander('Methodology & assumptions'):
         st.table({
             'Area':['Forecasting models','Forecasting uncertainty','Optimization','Cost calculation','Inventory treatment','Lead time','Dataset'],
             'Summary':['Six trained models + four-week moving average baseline',
@@ -161,12 +191,8 @@ with results_column:
                        'Current forecast approximates future demand',
                        'DataCo historical orders · 26-week simulation']
         })
-        st.caption('Limitations: recorded orders proxy demand; forecasts stay fixed. Lead time uses an approximation. Retrospective model-window selection may introduce selection bias.')
-    with st.expander('Technical Details'):
-        st.write('Selected model windows: '+', '.join(f'{m} ({engine.selected[m][0]})' for m in engine.MODELS))
-        st.write('The linked notebook supplies forecasts and model-specific historical residual buffers. Applied operating assumptions feed weekly LPs; identical parameter combinations are cached.')
-        st.write('Purchasing spend constrains orders. Ending inventory is a separate asset / capital commitment. Quantities are continuous and the optimizer is myopic; orders arriving after the evaluation horizon are suppressed.')
-        st.write('Lead time carries the current forecast to the arrival week rather than fitting multi-step forecasts. Missing demand records remain unknown; initialization and budget retain the source’s zero-contribution convention. Model-window selection may overlap evaluation weeks.')
-        st.write('Company-owned dataset upload: Future Extension.')
-    st.link_button('Source Colab Notebook','https://colab.research.google.com/drive/11l4MoVEO3ISTK1oTFFPnQTCF_EtvD9HN')
-
+        st.caption('Selected model windows: '+', '.join(f'{m} ({engine.selected[m][0]})' for m in engine.MODELS)+'.')
+        st.caption('Recorded orders proxy demand; forecasts are fixed and never retrained in the app. Purchase spend limits orders and is not added to operating cost; ending inventory is reported separately as an asset. '
+                   'Order quantities are continuous and the optimizer is myopic; orders arriving after the horizon are suppressed. Lead time carries the current forecast forward rather than fitting multi-step forecasts. '
+                   'Missing demand records remain unknown. Model-window selection may overlap evaluation weeks, so results are retrospective.')
+        st.markdown('[Source Colab notebook](https://colab.research.google.com/drive/11l4MoVEO3ISTK1oTFFPnQTCF_EtvD9HN)')

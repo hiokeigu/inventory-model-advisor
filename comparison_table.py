@@ -28,7 +28,7 @@ def render_comparison(table, recommended):
     *{box-sizing:border-box}body{margin:0;background:#f8f6ef;color:#293c30;font:14px system-ui,sans-serif}
     .wrap{overflow-x:auto;border:1px solid #d9dfd2;border-radius:10px}
     table{border-collapse:collapse;width:100%;text-align:right;background:#fffdf7}
-    th,td{padding:12px 10px;border-bottom:1px solid #e3e6dc;white-space:nowrap}
+    th,td{padding:9px 10px;border-bottom:1px solid #e3e6dc;white-space:nowrap}
     th{background:#eeeee4;font-weight:600}th:first-child,td:first-child{text-align:left}
     th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit;width:100%}
     th button:focus-visible{outline:2px solid #627b5a;outline-offset:4px}
@@ -54,4 +54,4 @@ def render_comparison(table, recommended):
       });
     });
     </script></body></html>"""
-    st.iframe(markup, height=365, alt='Sortable model comparison')
+    st.iframe(markup, height=48 + 36 * len(table), alt='Sortable model comparison')
