@@ -1,6 +1,7 @@
 """Small client-side sortable table; no server callbacks or table menus."""
 from html import escape
 import streamlit as st
+from theme import css
 
 
 def render_comparison(table, recommended):
@@ -24,17 +25,17 @@ def render_comparison(table, recommended):
             cells.append(f'<td data-value="{sort_value}">{display}</td>')
         highlight = 'recommended' if row['Model'] in recommended else ''
         rows.append(f'<tr class="{highlight}">' + ''.join(cells) + '</tr>')
-    markup = """<!doctype html><html><head><meta charset="utf-8"><style>
-    *{box-sizing:border-box}body{margin:0;background:#f8f6ef;color:#293c30;font:14px system-ui,sans-serif}
-    .wrap{overflow-x:auto;border:1px solid #d9dfd2;border-radius:10px}
-    table{border-collapse:collapse;width:100%;text-align:right;background:#fffdf7}
-    th,td{padding:9px 10px;border-bottom:1px solid #e3e6dc;white-space:nowrap}
-    th{background:#eeeee4;font-weight:600}th:first-child,td:first-child{text-align:left}
+    markup = css("""<!doctype html><html><head><meta charset="utf-8"><style>
+    *{box-sizing:border-box}body{margin:0;background:$bg;color:$text;font:14px system-ui,sans-serif}
+    .wrap{overflow-x:auto;border:1px solid $border;border-radius:10px}
+    table{border-collapse:collapse;width:100%;text-align:right;background:$card}
+    th,td{padding:9px 10px;border-bottom:1px solid $rule;white-space:nowrap}
+    th{background:$panel;font-weight:600}th:first-child,td:first-child{text-align:left}
     th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit;width:100%}
-    th button:focus-visible{outline:2px solid #627b5a;outline-offset:4px}
-    th span{font-size:11px;color:#627b5a}tr:last-child td{border:0}
-    tr.recommended td{background:#e6eddf;color:#304c38}
-    </style></head><body><div class="wrap"><table><thead><tr>""" + headers + """</tr></thead><tbody>""" + ''.join(rows) + """</tbody></table></div>
+    th button:focus-visible{outline:2px solid $accent;outline-offset:4px}
+    th span{font-size:11px;color:$accent}tr:last-child td{border:0}
+    tr.recommended td{background:$highlight;color:$highlight_text}
+    </style></head><body><div class="wrap"><table><thead><tr>""") + headers + """</tr></thead><tbody>""" + ''.join(rows) + """</tbody></table></div>
     <script>
     const table=document.querySelector('table');
     table.querySelectorAll('th button').forEach(button=>{

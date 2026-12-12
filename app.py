@@ -4,34 +4,48 @@ import importlib.util
 from pathlib import Path
 import streamlit as st
 from comparison_table import render_comparison
+from model_chart import render_model_chart
 from plan_views import render_plan_comparison, render_weekly_plan
+from theme import css
 
 st.set_page_config(page_title='Inventory Model Advisor', page_icon='◌', layout='wide', menu_items={'Get Help':None,'Report a bug':None,'About':None})
-st.markdown('''<style>
-.stApp {background:#f8f6ef;color:#293c30}
+st.markdown(css('''<style>
+.stApp {color:$text;background:
+  radial-gradient(340px 300px at 150px 330px, rgba(110,150,100,.30), transparent 70%),
+  radial-gradient(320px 300px at 260px 760px, rgba(160,196,150,.32), transparent 70%),
+  radial-gradient(260px 220px at 420px 180px, rgba(226,214,180,.35), transparent 70%),
+  $bg fixed}
+[data-testid="stAppViewContainer"], [data-testid="stMain"], .stMain, [data-testid="stMainBlockContainer"] {background:transparent!important}
 header[data-testid="stHeader"], [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], #MainMenu, footer {display:none!important}
 .block-container {max-width:1440px;padding-top:1.2rem}
 h1,h2,h3,h4 {font-weight:500!important;letter-spacing:-.03em}
 h1 {font-family:Georgia,serif;font-size:2.6rem!important;padding-bottom:.4rem!important}
 h4 {font-size:1.05rem!important;padding:.2rem 0 0!important}
-.st-key-business_inputs {background:#eeeee4;border:1px solid #d9dfd2;border-radius:12px;padding:18px 18px 20px}
+.st-key-business_inputs {background:linear-gradient(155deg,rgba(255,255,255,.72),rgba(255,255,255,.38));
+  -webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);
+  border:1px solid rgba(255,255,255,.85);border-radius:20px;padding:20px 20px 22px;
+  box-shadow:0 10px 36px rgba(41,60,48,.10),0 1px 2px rgba(41,60,48,.06),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(98,123,90,.08)}
+.st-key-business_inputs [data-baseweb="input"], .st-key-business_inputs [data-baseweb="select"] > div,
+.st-key-business_inputs [data-testid="stSegmentedControl"] button:not([kind$$="Active"]) {background:rgba(255,255,255,.62)!important;border-color:rgba(41,60,48,.10)!important}
+.st-key-business_inputs [data-baseweb="input"] > div, .st-key-business_inputs [data-baseweb="input"] input, .st-key-business_inputs [data-testid="stNumberInputStepDown"], .st-key-business_inputs [data-testid="stNumberInputStepUp"] {background:transparent!important}
+.st-key-business_inputs hr {border-color:rgba(41,60,48,.08)}
 .st-key-business_inputs [data-testid="stVerticalBlock"] {gap:.45rem}
 .st-key-business_inputs h3 {font-size:1.15rem!important;padding:.1rem 0 .2rem!important}
-.st-key-business_inputs hr {margin:.35rem 0}
+.st-key-business_inputs hr {margin:.35rem 0;}
 .st-key-business_inputs [data-testid="stSegmentedControl"] button {border-radius:16px;font-size:.72rem;padding:2px 7px;min-height:28px;white-space:nowrap}
 .st-key-business_inputs [data-testid="stNumberInput"] input {border-radius:20px}
-.unit-note {font-weight:400;color:#6d806e;font-size:.82rem}
-.eyebrow {font-size:.72rem;letter-spacing:.14em;color:#6d806e;text-transform:uppercase;margin-bottom:.15rem}
-.recommendation {font-size:1.55rem;line-height:1.3;color:#293c30;font-family:Georgia,serif}
+.unit-note {font-weight:400;color:$muted;font-size:.82rem}
+.eyebrow {font-size:.72rem;letter-spacing:.14em;color:$muted;text-transform:uppercase;margin-bottom:.15rem}
+.recommendation {font-size:1.55rem;line-height:1.3;color:$text;font-family:Georgia,serif}
 .recommendation.multiple {font-size:1.2rem}
-.recommendation span {font-family:inherit;font-size:.95rem;color:#6d806e;letter-spacing:.02em;margin-right:.5rem;font-family:system-ui,sans-serif}
-[data-testid="stMetric"] {background:#fffdf7;border:1px solid #d9dfd2;border-radius:12px;padding:14px 14px 10px}
-[data-testid="stMetricLabel"] {font-size:.78rem;color:#6d806e}
+.recommendation span {font-family:inherit;font-size:.95rem;color:$muted;letter-spacing:.02em;margin-right:.5rem;font-family:system-ui,sans-serif}
+[data-testid="stMetric"] {background:$card;border:1px solid $border;border-radius:14px;padding:14px 14px 10px;box-shadow:0 1px 3px rgba(41,60,48,.05)}
+[data-testid="stMetricLabel"] {font-size:.78rem;color:$muted}
 [data-testid="stMetricValue"] {font-family:Georgia,serif;font-size:clamp(1.35rem,2.1vw,2.2rem)}
 [data-testid="stMetricDelta"] {font-size:.76rem}
-.stButton button[kind="primary"] {background:#526b50;color:white;border:0;border-radius:10px}
-[data-testid="stExpander"] details {border-color:#e3e6dc}
-</style>''', unsafe_allow_html=True)
+.stButton button[kind="primary"] {background:$primary;color:white;border:0;border-radius:10px}
+[data-testid="stExpander"] details {border-color:$rule}
+</style>'''), unsafe_allow_html=True)
 
 ENGINE_PATH=Path(__file__).with_name('engine.py')
 ENGINE_REVISION=hashlib.sha256(ENGINE_PATH.read_bytes()).hexdigest()
@@ -166,12 +180,14 @@ with results_column:
              money_delta(row.Final_Inventory_Value-reference.Final_Inventory_Value),delta_color='off')
 
     st.markdown('#### Model comparison')
-    table=result[['Model','Total_Simulated_Cost','Fill_Rate','Final_Inventory_Value','Pareto']].rename(columns={'Total_Simulated_Cost':'Total Operating Cost','Fill_Rate':'Fill Rate','Final_Inventory_Value':'Ending Inventory Value','Pareto':'Pareto efficient'})
-    # Default order: recommended model(s) first, then operating cost ascending. Headers re-sort in the browser.
-    table=(table.assign(_rank=~table.Model.isin(candidates.Model))
-                .sort_values(['_rank','Total Operating Cost'],kind='stable').drop(columns='_rank'))
-    render_comparison(table, candidates.Model.tolist())
-    st.download_button('Download comparison CSV',result.to_csv(index=False),'inventory_comparison.csv','text/csv',type='tertiary',icon=':material/download:')
+    render_model_chart(result, candidates.Model.tolist(), row.Model)
+    with st.expander('All models · table'):
+        table=result[['Model','Total_Simulated_Cost','Fill_Rate','Final_Inventory_Value','Pareto']].rename(columns={'Total_Simulated_Cost':'Total Operating Cost','Fill_Rate':'Fill Rate','Final_Inventory_Value':'Ending Inventory Value','Pareto':'Pareto efficient'})
+        # Default order: recommended model(s) first, then operating cost ascending. Headers re-sort in the browser.
+        table=(table.assign(_rank=~table.Model.isin(candidates.Model))
+                    .sort_values(['_rank','Total Operating Cost'],kind='stable').drop(columns='_rank'))
+        render_comparison(table, candidates.Model.tolist())
+        st.download_button('Download comparison CSV',result.to_csv(index=False),'inventory_comparison.csv','text/csv',type='tertiary',icon=':material/download:')
 
     weekly, compare = st.tabs(['Replenishment plan', 'Compare plans A / B'], key='decision_views')
     with weekly:
