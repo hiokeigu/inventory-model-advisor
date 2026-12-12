@@ -10,11 +10,7 @@ from theme import css
 
 st.set_page_config(page_title='Inventory Model Advisor', page_icon='◌', layout='wide', initial_sidebar_state=380, menu_items={'Get Help':None,'Report a bug':None,'About':None})
 st.markdown(css('''<style>
-.stApp {color:$text;background:
-  radial-gradient(420px 360px at 120px 260px, rgba(110,150,100,.32), transparent 70%),
-  radial-gradient(380px 340px at 300px 780px, rgba(160,196,150,.34), transparent 70%),
-  radial-gradient(300px 240px at 380px 120px, rgba(226,214,180,.40), transparent 70%),
-  $bg fixed}
+.stApp {color:$text;background:$bg}
 [data-testid="stAppViewContainer"], [data-testid="stMain"], .stMain, [data-testid="stMainBlockContainer"] {background:transparent!important}
 header[data-testid="stHeader"] {background:transparent!important}
 [data-testid="stToolbarActions"], [data-testid="stMainMenu"], [data-testid="stAppDeployButton"], [data-testid="stDecoration"], #MainMenu, footer {display:none!important}
@@ -23,36 +19,51 @@ h1,h2,h3,h4 {font-weight:500!important;letter-spacing:-.03em}
 h1 {font-family:Georgia,serif;font-size:2.6rem!important;padding-bottom:.4rem!important}
 h4 {font-size:1.05rem!important;padding:.2rem 0 0!important}
 
-/* Green liquid-glass sidebar: floats over the page glow, collapsible with the native control. */
-section[data-testid="stSidebar"] {background:transparent!important;border:0!important}
-[data-testid="stSidebarContent"] {margin:14px 0 14px 14px;height:calc(100vh - 28px);border-radius:24px;
-  background:linear-gradient(160deg,rgba(86,116,82,.80) 0%,rgba(72,98,70,.72) 50%,rgba(104,140,98,.66) 100%)!important;
-  -webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);
-  border:1px solid rgba(255,255,255,.38);
-  box-shadow:0 18px 50px rgba(41,60,48,.22),inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.08),inset 0 -18px 40px rgba(30,48,32,.12)}
-[data-testid="stSidebarHeader"] {padding:.6rem .8rem 0}
-[data-testid="stSidebarCollapseButton"] button, [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button {color:#ffffff!important}
-[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button {background:$primary!important;border-radius:10px!important;color:#fff!important}
-[data-testid="stSidebarUserContent"] {padding:0 1.1rem 1.4rem}
-.st-key-business_inputs, .st-key-business_inputs p, .st-key-business_inputs label, .st-key-business_inputs h3,
-.st-key-business_inputs [data-testid="stMarkdownContainer"], .st-key-business_inputs .unit-note {color:#ffffff!important}
-.st-key-business_inputs .unit-note {opacity:.78}
-.st-key-business_inputs [data-testid="stTooltipIcon"] svg {color:rgba(255,255,255,.75)!important;stroke:rgba(255,255,255,.75)!important}
+/* Liquid glass sidebar: clear, lightly green-tinted, background blurred through, bright specular rim. */
+section[data-testid="stSidebar"] {border:0!important;box-shadow:none!important}
+/* The sidebar's transform makes it the backdrop root, so the colour field the glass refracts lives inside it. */
+section[data-testid="stSidebar"] {background:transparent!important}
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {position:relative;isolation:isolate;margin:16px 0 16px 16px;height:calc(100vh - 32px);border-radius:30px;
+  background:linear-gradient(168deg,rgba(176,208,168,.58) 0%,rgba(146,186,140,.46) 46%,rgba(170,206,164,.54) 100%)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  outline:1px solid rgba(40,72,44,.10);
+  box-shadow:0 30px 60px -18px rgba(30,58,34,.34),0 8px 20px -8px rgba(30,58,34,.16),
+             inset 0 2px 0 rgba(255,255,255,.85),inset 2px 0 0 rgba(255,255,255,.45),
+             inset 0 -2px 0 rgba(255,255,255,.30),inset 0 -24px 40px -24px rgba(36,66,40,.30),
+             inset -16px 0 30px -22px rgba(36,66,40,.22)}
+/* Glossy sheen: bright cap at the top fading out, plus a soft diagonal reflection. */
+[data-testid="stSidebarContent"]::before {content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:linear-gradient(180deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.20) 9%,rgba(255,255,255,0) 22%),
+             linear-gradient(118deg,rgba(255,255,255,0) 28%,rgba(255,255,255,.26) 40%,rgba(255,255,255,0) 52%),
+             radial-gradient(120% 40% at 0% 0%,rgba(255,255,255,.45),rgba(255,255,255,0) 50%),
+             radial-gradient(80% 30% at 100% 100%,rgba(255,255,255,.35),rgba(255,255,255,0) 60%)}
+/* Specular rim: strongest at the lit top-left and bottom-right edges. */
+[data-testid="stSidebarContent"]::after {content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1.6px;
+  background:linear-gradient(145deg,rgba(255,255,255,1) 0%,rgba(255,255,255,.6) 14%,rgba(255,255,255,.08) 42%,rgba(255,255,255,.10) 68%,rgba(255,255,255,.9) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+[data-testid="stSidebarResizeHandle"] {opacity:0}
+[data-testid="stSidebarHeader"] {padding:.5rem .8rem 0;height:2.4rem;min-height:0}
+[data-testid="stSidebarCollapseButton"] button {color:$text!important}
+[data-testid="stExpandSidebarButton"] {background:rgba(255,255,255,.6)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,.9)!important;border-radius:12px!important;color:$text!important;box-shadow:0 4px 14px rgba(34,62,38,.15)}
+[data-testid="stSidebarUserContent"] {padding:0 1.25rem 1.4rem}
 .st-key-business_inputs [data-testid="stVerticalBlock"] {gap:.45rem}
-.st-key-business_inputs h3 {font-size:1.15rem!important;padding:.1rem 0 .2rem!important}
-.st-key-business_inputs hr {margin:.35rem 0;border-color:rgba(255,255,255,.22)!important}
-.st-key-business_inputs [data-baseweb="radio"] > div:first-child {background:rgba(255,255,255,.25)!important;border-color:rgba(255,255,255,.7)!important}
-.st-key-business_inputs [data-baseweb="input"], .st-key-business_inputs [data-baseweb="select"] > div {background:rgba(255,255,255,.88)!important;border:1px solid rgba(255,255,255,.6)!important;border-radius:14px!important}
+.st-key-business_inputs h3 {font-size:1.12rem!important;padding:.1rem 0 .2rem!important;color:$text}
+.st-key-business_inputs p, .st-key-business_inputs label {color:$text}
+.st-key-business_inputs .unit-note {color:$muted}
+.st-key-business_inputs hr {margin:.35rem 0;border-color:rgba(41,60,48,.10)!important}
+.st-key-business_inputs [data-baseweb="input"], .st-key-business_inputs [data-baseweb="select"] > div {
+  background:rgba(255,255,255,.55)!important;border:1px solid rgba(255,255,255,.85)!important;border-radius:14px!important;
+  box-shadow:inset 0 1px 2px rgba(34,62,38,.07),0 1px 0 rgba(255,255,255,.6)}
 .st-key-business_inputs [data-baseweb="input"] > div, .st-key-business_inputs [data-baseweb="input"] input, .st-key-business_inputs [data-testid="stNumberInputStepDown"], .st-key-business_inputs [data-testid="stNumberInputStepUp"] {background:transparent!important;color:$text!important}
-.st-key-business_inputs [data-baseweb="select"] div {color:$text!important}
 .st-key-business_inputs button[aria-checked] {border-radius:16px!important;font-size:.72rem;padding:2px 9px!important;min-height:28px;white-space:nowrap;
-  background:rgba(255,255,255,.14)!important;border-color:rgba(255,255,255,.42)!important;color:#ffffff!important}
-.st-key-business_inputs button[aria-checked] p, .st-key-business_inputs button[aria-checked] [data-testid="stMarkdownContainer"] {color:#ffffff!important;font-size:.74rem}
-.st-key-business_inputs button[aria-checked="true"] p, .st-key-business_inputs button[aria-checked="true"] [data-testid="stMarkdownContainer"] {color:$primary!important}
-.st-key-business_inputs button[aria-checked="true"] {background:rgba(255,255,255,.94)!important;color:$primary!important;border-color:rgba(255,255,255,.94)!important;font-weight:600}
-.st-key-business_inputs .stButton button[kind="primary"] {background:#ffffff!important;color:$primary!important;border:0;border-radius:14px;font-weight:600;
-  box-shadow:0 4px 14px rgba(30,48,32,.18)}
-.st-key-business_inputs .stButton button[kind="primary"] p {color:$primary!important}
+  background:rgba(255,255,255,.38)!important;border:1px solid rgba(255,255,255,.8)!important;color:$text!important}
+.st-key-business_inputs button[aria-checked] p, .st-key-business_inputs button[aria-checked] [data-testid="stMarkdownContainer"] {color:$text!important;font-size:.74rem}
+.st-key-business_inputs button[aria-checked="true"] {background:$primary!important;border-color:$primary!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.st-key-business_inputs button[aria-checked="true"] p, .st-key-business_inputs button[aria-checked="true"] [data-testid="stMarkdownContainer"] {color:#ffffff!important}
+.st-key-business_inputs .stButton button[kind="primary"] {background:linear-gradient(180deg,#6b8b66 0%,$primary 55%,#465f44 100%)!important;color:#fff!important;border:0;border-radius:14px;font-weight:600;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 16px rgba(52,82,50,.28)}
+.st-key-business_inputs .stButton button[kind="primary"] p {color:#ffffff!important}
 
 .unit-note {font-weight:400;font-size:.82rem}
 .eyebrow {font-size:.72rem;letter-spacing:.14em;color:$muted;text-transform:uppercase;margin-bottom:.15rem}
