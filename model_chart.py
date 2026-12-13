@@ -38,7 +38,7 @@ def _style(chart):
 
 
 def ranked_chart(f, objective):
-    """One row per model. Left: a line for the extra operating cost over the cheapest model, drawn from zero.
+    """One row per model. Left: a bar for the extra operating cost over the cheapest model, drawn from zero.
     Right: a dot for demand filled on a zoomed scale (dots read by position, so the scale need not start at zero)."""
     by_fill = objective == 'Maximize Fill Rate'
     order = f.sort_values('Fill_Rate' if by_fill else 'Total_Simulated_Cost', ascending=not by_fill).Model.tolist()
@@ -58,10 +58,10 @@ def ranked_chart(f, objective):
     cost_scale = alt.Scale(domain=[0, top * 1.6], nice=False)
     cost_x = alt.X('Extra:Q', title='Extra operating cost vs the cheapest model', scale=cost_scale,
                    axis=alt.Axis(format='$,.0f', tickCount=4, grid=True))
-    line = base.mark_rule(strokeWidth=6, strokeCap='round').encode(
+    bars = base.mark_bar(height=16, cornerRadiusEnd=8).encode(
         x=alt.X('Zero:Q', scale=cost_scale), x2='Extra:Q', y=y, color=color, tooltip=_tooltip())
     cost_text = base.mark_text(align='left', dx=8, fontSize=12).encode(x=cost_x, y=y, text='CostLabel:N', color=text_color)
-    cost = guide.encode(y=y) + line + cost_text
+    cost = guide.encode(y=y) + bars + cost_text
 
     lo, hi = f.Fill_Rate.min(), f.Fill_Rate.max()
     pad = max((hi - lo) * .15, .0003)
@@ -83,13 +83,13 @@ def quadrant_chart(f, baseline):
     ys = alt.Scale(domain=[-yr, yr], nice=False)
     # Four sections, each named for what landing there means against the 4-week average.
     quads = pd.DataFrame([
-        dict(x=-xr, x2=0, y=0, y2=yr, fill=COLORS['highlight'], lx=-xr * .97, ly=yr * .95, align='left',
+        dict(x=-xr, x2=0, y=0, y2=yr, fill='#f7f8f5', lx=-xr * .97, ly=yr * .95, align='left',
              head='Better on both', sub='Cheaper and fills more demand'),
-        dict(x=0, x2=xr, y=0, y2=yr, fill='#f6f6f1', lx=xr * .97, ly=yr * .95, align='right',
+        dict(x=0, x2=xr, y=0, y2=yr, fill='#ffffff', lx=xr * .97, ly=yr * .95, align='right',
              head='Trade-off', sub='Fills more demand, but costs more'),
-        dict(x=-xr, x2=0, y=-yr, y2=0, fill='#f6f6f1', lx=-xr * .97, ly=-yr * .70, align='left',
+        dict(x=-xr, x2=0, y=-yr, y2=0, fill='#ffffff', lx=-xr * .97, ly=-yr * .70, align='left',
              head='Trade-off', sub='Cheaper, but fills less demand'),
-        dict(x=0, x2=xr, y=-yr, y2=0, fill='#f7eeea', lx=xr * .97, ly=-yr * .70, align='right',
+        dict(x=0, x2=xr, y=-yr, y2=0, fill='#f7f8f5', lx=xr * .97, ly=-yr * .70, align='right',
              head='Worse on both', sub='Costs more and fills less demand'),
     ])
     shade = alt.Chart(quads).mark_rect(opacity=.8).encode(
@@ -117,8 +117,8 @@ def quadrant_chart(f, baseline):
                 pts.at[a, 'ly'] -= shift; pts.at[b, 'ly'] += shift; moved = True
         if not moved:
             break
-    x = alt.X('dCost:Q', scale=xs, title='Operating cost vs 4-week average', axis=alt.Axis(format='+$,.0f', tickCount=5, grid=False))
-    y = alt.Y('dFill:Q', scale=ys, title='Demand filled vs 4-week avg (pp)', axis=alt.Axis(format='+.2f', tickCount=5, grid=False))
+    x = alt.X('dCost:Q', scale=xs, title=['Operating cost vs 4-week average', '← cheaper  ·  more expensive →'], axis=alt.Axis(format='+$,.0f', tickCount=5, grid=False))
+    y = alt.Y('dFill:Q', scale=ys, title=['Demand filled vs 4-week avg (pp)', '← less  ·  more →'], axis=alt.Axis(format='+.2f', tickCount=5, grid=False))
     color = alt.Color('Role:N', scale=alt.Scale(domain=['Recommended', 'Other'], range=[COLORS['primary'], '#9aa59a']), legend=None)
     dots = alt.Chart(pts).mark_circle(size=170, opacity=1, stroke='white', strokeWidth=1.5).encode(x=x, y=y, color=color, tooltip=_tooltip())
     leader = alt.Chart(pts).mark_rule(strokeWidth=.8, color=GREY).encode(x='dCost:Q', y='dFill:Q', x2='lx:Q', y2='ly:Q').transform_calculate(lx=f'datum.dCost + {xr*.06}')

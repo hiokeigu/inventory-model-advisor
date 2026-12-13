@@ -66,6 +66,9 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .st-key-business_inputs [data-testid="stSliderThumbValue"] {visibility:hidden}
 .st-key-business_inputs [data-testid="stSlider"]:is(:active,:focus-within) [data-testid="stSliderThumbValue"] {
   visibility:visible;background:$card;padding:0 .35rem;border-radius:4px;box-shadow:0 1px 4px #293c3020}
+.definition {font-size:.82rem;color:$muted;margin:-.6rem 0 .9rem .95rem}
+.definition b {color:$text;font-weight:600}
+.baseline-note {background:$highlight;border:1px solid rgba(98,140,100,.35);border-radius:10px;padding:.55rem .8rem;font-size:.86rem;color:$highlight_text;margin:.2rem 0 .4rem}
 .plan-summary {border-left:3px solid $accent;padding:.1rem .9rem;margin-bottom:1rem;font-size:1.08rem;line-height:1.45;color:$text}
 .plan-summary span {display:block;color:$primary;font-size:.86rem;margin-top:.2rem}
 .st-key-business_objective [role="radiogroup"] {padding-top:.85rem;gap:.15rem;display:flex;flex-direction:column;align-items:stretch;width:100%}
@@ -158,9 +161,20 @@ def calculate(parameters, revision):
         holding_per_unit_week=holding_fixed,penalty_per_unit=penalty_fixed,
         budget_per_week=budget_fixed,include_plans=True)
 
+@st.cache_data(show_spinner=False)
+def reference_spend(revision):
+    """Average, lowest and highest weekly reference spend over the replay (the 1.0× budget)."""
+    e = load_backend(revision)
+    spends = []
+    for t in e.sim_weeks[:-1]:  # no orders are placed in the final week
+        known = e.wide.loc[e.wide.index < e.weeks[t]].notna().any().to_numpy()
+        spends.append(float(e.RUN_RATE[t, known] @ e.COST[known]))
+    return sum(spends) / len(spends), min(spends), max(spends)
+
+
 # Stored option values stay unchanged; only the on-screen labels are shortened.
 SHORT_LABELS={'% / Year':'% / yr','$/Unit/Week':'$ / wk','% of Gross Profit':'% gross profit',
-              '$/Unit':'$ / unit','Multiplier':'× ref','$/Week':'$ / wk'}
+              '$/Unit':'$ / unit','Multiplier':'× reference','$/Week':'$ / wk'}
 
 def field(title, help_text, options, key, stacked=False):
     """Place the unit switch beside the name of the cost or budget, or under it when the labels are long."""
@@ -208,21 +222,22 @@ def order_summary(plans, week, model):
     if not orders.Order_Allowed.any():
         return f'For {date}, the simulation skips replenishment because delivery would fall after the final week.'
     units = orders[UNITS].sum()
-    if units < 0.005:
+    if round(units) == 0:
         return f'For {date}, the simulated {model} plan calls for no new orders.'
     spend = orders[SPEND].sum()
     budget = orders.Weekly_Purchasing_Budget.iloc[0]
     arrival = orders.Arrival_Week.iloc[0].strftime('%b %d')
+    skus = int((orders[UNITS].round() > 0).sum())
     share = f' ({spend / budget:.1%} of the weekly budget)' if budget > 0 else ''
-    return (f'In the {date} simulation, the {model} plan orders {units:,.2f} units '
-            f'for delivery on {arrival}, spending ${spend:,.2f}{share}.')
+    return (f'Next step: order {units:,.0f} units across {skus} SKUs by {date} so they arrive on {arrival}, '
+            f'spending ${spend:,.2f}{share}. Simulated {model} plan from the 2017 replay, not a live purchase order.')
 
 
 def comparison_sentence(saved, current, week):
     a, b = [plan.loc[plan.Week.eq(week)] for plan in (saved, current)]
-    units = round(b[UNITS].sum() - a[UNITS].sum(), 2)
+    units = round(b[UNITS].sum() - a[UNITS].sum())
     cost = round(b[SPEND].sum() - a[SPEND].sum(), 2)
-    volume = (f'{abs(units):,.2f} {"more" if units > 0 else "fewer"} units' if units
+    volume = (f'{abs(units):,.0f} {"more" if units > 0 else "fewer"} units' if units
               else 'the same number of units')
     spend = (f'${abs(cost):,.2f} {"more" if cost > 0 else "less"}' if cost
              else 'the same amount')
@@ -260,14 +275,21 @@ with st.sidebar, st.container(key='business_inputs'):
     lead_label, lead_control = st.columns([1, 1], vertical_alignment='center')
     lead_label.markdown('**Lead Time**', help='Whole weeks between placing an order and receiving it. The simulation runs in weekly steps.')
     lead=lead_control.selectbox('Lead Time',[1,2,3],format_func=lambda value:f'{value} week'+('s' if value!=1 else ''),key='lead_time_weekly',label_visibility='collapsed')
-    budget_mode=field('Budget','× ref: multiple of the previous four weeks’ average demand, valued at purchase cost. $ / wk: a fixed cap on weekly order spend.',
-                      ['Multiplier','$/Week'],'budget_unit_tabs')
+    budget_mode=field('Weekly Budget','× reference: a multiple of the reference spend, which is what the previous four weeks’ average demand would cost to buy. It changes week by week. $ / wk: a fixed cap on weekly order spend.',
+                      ['Multiplier','$/Week'],'budget_unit_tabs',stacked=True)
     budget=1.25
     budget_fixed=None
     if budget_mode=='Multiplier':
         budget=budget_control()
     else:
         budget_fixed=amount('Purchasing Budget ($/Week)', 'budget_fixed', 10000., 100.)
+    ref_mean, ref_low, ref_high = reference_spend(ENGINE_REVISION)
+    if budget_mode=='Multiplier':
+        budget_note = (f'Reference ≈ ${ref_mean/1e3:,.1f}K/wk on average (${ref_low/1e3:,.0f}K–${ref_high/1e3:,.0f}K) · '
+                       f'budget ≈ ${budget*ref_mean/1e3:,.1f}K/wk')
+    else:
+        budget_note = f'For scale: the reference spend averages ${ref_mean/1e3:,.1f}K/wk'
+    st.markdown(f'<div class="unit-note">{escape(budget_note)}</div>', unsafe_allow_html=True)
     submitted=st.button('Apply Changes',type='primary',width='stretch',key='apply_changes')
     draft_parameters=(carry,penalty,initial,lead,budget,holding_fixed,penalty_fixed,budget_fixed)
 
@@ -304,6 +326,9 @@ with results_column:
         return ('-' if value<0 else '+' if signed else '')+text
 
     summary = st.empty()
+    st.markdown('<div class="definition"><b>Demand filled</b> (fill rate) = share of the units customers ordered that '
+                'could be shipped from stock. Units that could not be shipped count as lost sales.</div>',
+                unsafe_allow_html=True)
     # Header row: recommendation card plus three KPI cards.
     rec_col,a,b,c=st.columns([1.15,1,1,1],gap='small')
     with rec_col, st.container(key='rec_card'):
@@ -331,6 +356,12 @@ with results_column:
     c.metric('Ending Inventory Value',compact(row.Final_Inventory_Value),
              money_delta(row.Final_Inventory_Value-reference.Final_Inventory_Value),delta_color='off',
              help=f'Exact: ${row.Final_Inventory_Value:,.2f} of stock left at purchase cost; reported separately from operating cost')
+    if is_baseline:
+        verdict = ('already the best choice for this cost profile' if len(candidates)==1
+                   else 'one of the best trade-off options for this cost profile')
+        st.markdown(f'<div class="baseline-note">The current simple method, the 4-week average, is {verdict}. '
+                    'The cards compare every model against it, so there is no difference to show here.</div>',
+                    unsafe_allow_html=True)
 
     with st.container(key='comparison'):
         st.header(objective_name(objective), anchor=False)

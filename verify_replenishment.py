@@ -49,7 +49,7 @@ with patch('scipy.optimize.linprog',wraps=linprog) as lp, patch.object(st,'downl
     count=lp.call_count
     assert app.selectbox(key='plan_week').value==e.weeks[e.sim_weeks[-2]]
     app.selectbox(key='plan_week').set_value(e.END).run()
-    assert app.metric[3].value=='0.00'
+    assert app.metric[3].value=='0'  # order units are shown as whole numbers
     assert any('would arrive after the replay' in item.value for item in app.info)
     app.selectbox(key='plan_week').set_value(e.weeks[e.sim_weeks[-2]]).run()
     assert lp.call_count==count
@@ -62,7 +62,7 @@ with patch('scipy.optimize.linprog',wraps=linprog) as lp, patch.object(st,'downl
         state=app.session_state.applied_simulation
         stored=next(m for m in state['result'].Model if model_name(m)==name)  # dropdown shows business names
         plan=state['plans'].loc[lambda x:x.Model.eq(stored)&x.Week.eq(app.selectbox(key='plan_week').value)]
-        assert app.metric[3].value==f'{plan.Recommended_Order_Quantity.sum():,.2f}'
+        assert app.metric[3].value==f'{plan.Recommended_Order_Quantity.sum():,.0f}'
         assert app.metric[4].value==f'${plan.Estimated_Purchase_Cost.sum():,.2f}'
         assert len(app.dataframe[0].value)==len(plan)
     weekly_csv=exported('Download replenishment plan CSV')
@@ -86,10 +86,10 @@ with patch('scipy.optimize.linprog',wraps=linprog) as lp, patch.object(st,'downl
     example=pairs.loc[pairs.Recorded_Order_Units_Later.notna() & pairs.Recorded_Order_Units.ne(pairs.Recorded_Order_Units_Later)].iloc[0]
     decision,actual=sku_details(example.SKU,example.Week,{'Poisson':a})
     raw=e.raw.loc[e.raw.product_id.eq(example.SKU)&e.raw.forecast_week.eq(example.Arrival_Week)].iloc[0]
-    assert actual.loc['Recorded order units','Poisson']==f'{raw.actual_order_qty:,.2f}'
-    assert actual.loc['Simulated fulfilled units','Poisson']==f'{example.Simulated_Fulfilled_Units_Later:,.2f}'
-    assert actual.loc['Simulated unfilled units','Poisson']==f'{example.Simulated_Unmet_Units_Later:,.2f}'
-    assert decision.loc['Recommended order (units)','Poisson']==f'{example[UNITS]:,.2f}'
+    assert actual.loc['Recorded order units','Poisson']==f'{raw.actual_order_qty:,.0f}'
+    assert actual.loc['Simulated fulfilled units','Poisson']==f'{example.Simulated_Fulfilled_Units_Later:,.0f}'
+    assert actual.loc['Simulated unfilled units','Poisson']==f'{example.Simulated_Unmet_Units_Later:,.0f}'
+    assert decision.loc['Recommended order (units)','Poisson']==f'{example[UNITS]:,.0f}'
     missing=pairs.loc[pairs.Recorded_Order_Units_Later.isna()].iloc[0]
     assert 'No recorded quantity' in sku_details(missing.SKU,missing.Week,{'Poisson':a})[1].iloc[0,0]
     assert 'outside the replay' in sku_details(example.SKU,e.END,{'Poisson':a})[1].iloc[0,0]

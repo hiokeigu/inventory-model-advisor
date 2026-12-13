@@ -56,7 +56,7 @@ def sku_details(sku, week, sources):
 
         def units(column):
             value = row[column]
-            return '—' if pd.isna(value) else f'{value:,.2f}'
+            return '—' if pd.isna(value) else f'{value:,.0f}'
 
         decision[label] = {
             'Arrival week': arrival.strftime('%b %d, %Y'),
@@ -77,9 +77,9 @@ def sku_details(sku, week, sources):
             later = product.loc[arrival]
             outcome[label] = {
                 'Arrival week': arrival.strftime('%b %d, %Y'),
-                'Recorded order units': f'{later.Recorded_Order_Units:,.2f}',
-                'Simulated fulfilled units': f'{later.Simulated_Fulfilled_Units:,.2f}',
-                'Simulated unfilled units': f'{later.Simulated_Unmet_Units:,.2f}',
+                'Recorded order units': f'{later.Recorded_Order_Units:,.0f}',
+                'Simulated fulfilled units': f'{later.Simulated_Fulfilled_Units:,.0f}',
+                'Simulated unfilled units': f'{later.Simulated_Unmet_Units:,.0f}',
             }
     return pd.DataFrame(decision).fillna('—'), pd.DataFrame(outcome).fillna('—')
 
@@ -92,7 +92,7 @@ def product_table(frame, week, sources, key):
     }
     for col in frame.columns:
         if col not in ('SKU', 'Product name'):
-            numeric_format = '$%.2f' if 'spend' in col.lower() else '%.2f'
+            numeric_format = '$%.2f' if 'spend' in col.lower() else '%.0f'  # units shown as whole numbers
             config[col] = st.column_config.NumberColumn(col, format=numeric_format)
     event = st.dataframe(frame, hide_index=True, width='stretch', height='auto',
                          column_config=config, on_select='rerun', selection_mode='single-row', key=key)
@@ -117,11 +117,11 @@ def render_weekly_plan(plans, model, parameters):
     spend = plan[SPEND].sum()
     budget = plan.Weekly_Purchasing_Budget.iloc[0]
     assert spend <= budget + 1e-5
-    a.metric('Total Replenishment Units', f'{plan[UNITS].sum():,.2f}')
+    a.metric('Total Replenishment Units', f'{plan[UNITS].sum():,.0f}')
     b.metric('Estimated Purchase Cost', f'${spend:,.2f}')
     if not plan.Order_Allowed.any():
         st.info('An order placed this week would arrive after the replay ends.')
-    st.caption(rf'Weekly budget \${budget:,.2f} · unspent \${max(0, budget - spend):,.2f} · quantities may be fractional · select a row for SKU details')
+    st.caption(rf'Weekly budget \${budget:,.2f} · unspent \${max(0, budget - spend):,.2f} · units rounded to whole numbers · select a row for SKU details')
     display = plan[list(PLAN_COLUMNS)].rename(columns=PLAN_COLUMNS)
     product_table(display, week, {model: plans}, f'orders_{week:%Y%m%d}_{model}_{hash(parameters)}')
     export = plan.drop(columns=['Recorded_Order_Units', 'Simulated_Fulfilled_Units', 'Simulated_Unmet_Units'])
@@ -161,7 +161,7 @@ def sku_changes(plan_a, plan_b):
 def compare_table(measures):
     records = []
     for label, a, b, fmt in measures:
-        decimals = 3 if fmt == 'rate' else 2
+        decimals = 3 if fmt == 'rate' else 0 if fmt == 'units' else 2
         factor = 100 if fmt == 'rate' else 1
         prefix = '$' if fmt == 'money' else ''
         suffix = '%' if fmt == 'rate' else ''
@@ -260,7 +260,9 @@ def render_plan_comparison(applied, draft_parameters):
         st.caption(f'{count} SKUs have different orders, largest changes first. Select a row for details.')
     else:
         st.info('The two plans have the same order quantities for this week.')
-    all_rows = st.checkbox('Include unchanged SKUs', key='include_unchanged')
+    all_rows = st.checkbox('Include unchanged SKUs', key='include_unchanged',
+                           help='Also list SKUs that Plan A and Plan B order in the same quantity this week. '
+                                'They are hidden by default so the table shows only what changed.')
     visible = changes if all_rows else changes.loc[mask]
     if not visible.empty:
         identity = hash((saved['parameters'], applied['parameters'], all_rows))
