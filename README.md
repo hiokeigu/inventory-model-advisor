@@ -2,7 +2,7 @@
 
 For a side-by-side comparison of the original dashboard and the weekly planning update, see the [version history](CHANGELOG.md).
 
-The DSO 585 dashboard replays 26 weeks of DataCo replenishment decisions. The top of the page shows overall performance and a Poisson versus four-week average summary. Under **Weekly replenishment**, select a SKU to inspect its order and the recorded and simulated outcomes for its arrival week. The table and CSV include both the SKU and product name.
+The DSO 585 dashboard replays 26 weeks of DataCo replenishment decisions. The top of the page shows overall performance and a summary of the selected week. Under **Replenishment plan**, select a SKU to inspect its order and the recorded and simulated outcomes for its arrival week. The table and CSV include both the SKU and product name.
 
 Under **Compare plans A / B**, save the current applied settings as Plan A, edit a business input and click **Apply Changes** for Plan B. Both use Poisson forecasts. The first table compares 26-week results. The selected-week tables show the purchasing budget, order totals and per-SKU changes for that week. Plan A lasts for the current browser session.
 
@@ -21,12 +21,42 @@ python -m streamlit run app.py
 
 On Windows, activate with `.venv\Scripts\Activate.ps1`; use `py -3.14 -m venv .venv` if appropriate. Open the URL printed by Streamlit. Keep the terminal running; Ctrl+C stops the service. If port 8501 is occupied, add `--server.port 8502`.
 
-No Colab runtime, Google Drive mount, account credentials, model retraining, or external data downloads are needed. All runtime data are included. Paths resolve relative to `engine.py`; launching from another working directory is supported, but launch from this root to load the theme configuration automatically.
+The simulation runs locally with the included data. Launch from the repository root to load the theme and optional secrets.
+
+## Purchase price, spend and weekly budget
+
+The **Assumptions** dialog explains how the simulation estimates costs from DataCo order history. For each SKU, the app takes the median pre-discount unit price (`Order Item Product Price`) from order lines before its first eligible decision. It applies the study’s 33.18% retail gross margin benchmark from [NYU Stern](https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html), leaving 66.82% as the estimated unit purchase price. That price stays fixed throughout the replay. The SKU details show the estimate beside the order quantity and spend.
+
+Each order uses its quantity times the estimated purchase price. The sum across SKUs is the purchase spend for that order week. The app uses full precision before rounding the displayed figures. The original study combined annual holding rates of 15% and 35% with penalties of 50% and 100% of unit gross profit. The dashboard starts at 15% and 50%, one week of historical average demand in inventory, one week of lead time and a 1.25× purchasing budget.
+
+The sidebar shows the reference for the selected order week. For each eligible item the engine averages recorded units over the preceding four calendar weeks, values them at the estimated unit purchase cost, and sums across items. Missing weeks contribute zero to this budget calculation. The reference changes each week. The selected multiplier applies to each week's own reference. Fixed dollar budgets ignore the reference. Draft amounts preview the cap until you click **Apply Changes**.
+
+## Optional AI Recommendation
+
+The app works without a key. To enable explanations, create a key in the [DeepSeek dashboard](https://platform.deepseek.com/api_keys). Set the server environment variable `DEEPSEEK_API_KEY` or put this block in the ignored local file `.streamlit/secrets.toml` and fill in the value.
+
+```toml
+[advisor]
+DEEPSEEK_API_KEY = ""
+```
+
+Restart Streamlit if creating the secrets file while the server is running. For a deployed app, the owner can enter the same block in [Streamlit Community Cloud Secrets](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management). Keep keys out of source control, logs and screenshots. Anyone with access to the app can trigger paid requests once a server key is configured. Restrict access for a private demo and monitor account usage. The application limits each running process to six requests per minute and sixty per hour. Restarts reset those counters.
+
+1. Select **Generate Analysis** below the weekly plan or beneath a completed A/B comparison. Pending edits must be applied first. Successful results are reused in the current session for the same objective, week, inputs and results, up to 24 analyses.
+2. The simulation computes metrics and the app applies the objective before any request. A/B uses Poisson for both plans. A cost or balanced ranking needs matching holding and unfilled-unit cost assumptions. Balanced reports a trade-off when one plan costs less and the other fills more demand. The order week provides context for the full-period choice.
+3. A click sends applied settings, aggregate results and the computed decision to the [DeepSeek Chat Completions API](https://api-docs.deepseek.com/api/create-chat-completion) using DeepSeek V4 Pro with high reasoning effort and [JSON output](https://api-docs.deepseek.com/guides/json_mode). Only the final answer is parsed. No raw rows, product names or customer records are included. The app checks the returned decision and rejects unexpected fields and numerical claims with digits. It displays figures directly from the simulation. The model contributes qualitative guidance and a proposed test. Human review remains necessary for its interpretation.
+4. Read the recommendation, business impact, trade-offs and suggested action. Operating cost combines holding cost and the penalty for unfilled units. Purchase spend draws on the weekly budget. Ending stock is an asset valued at purchase cost. The app shows these separately. Only the two operating cost components offset each other.
+5. **Try Suggested Scenario** applies one change to the current plan (Plan B during comparison) and replays 26 weeks locally. DeepSeek can select only a listed test. The app supplies the values for the budget, starting inventory or lead time. Cost rates stay fixed. When comparing different budgets in the same units, the app offers a midpoint if one fits the input precision.
+6. Compare the original and trial results for the same forecasting model, even if the top-ranked model changes. In A/B, Plan A stays saved and the trial table compares the previous B with the new B. **Keep scenario** accepts the new inputs. **Restore previous inputs** returns to the previous simulation. Applying manual changes ends the trial. These actions neither call DeepSeek nor place orders.
+
+If no key is configured, the call fails or validation fails, the app displays a labeled rule-based summary. A failed request is never automatically retried. The app never switches to another model. The DeepSeek account must have access to `deepseek-v4-pro`.
 
 ## Files to keep together
 
 ```text
 app.py                         UI, unit controls, cached results, objective selection
+recommendations.py             Budget reference, comparison rules and optional explanations
+scenarios.py                   Allowed input changes and same-model trial comparisons
 engine.py                      Data validation, forecasts, LP and simulation
 comparison_table.py            Client-side header sorting and model highlighting
 plan_views.py                  Weekly SKU details and Poisson plan comparisons
@@ -51,6 +81,7 @@ The gzip extract preserves all 180,519 raw order rows and their five selected fi
 python verify.py
 python verify_ui.py
 python verify_replenishment.py
+python verify_recommendations.py
 python verify_package.py
 ```
 

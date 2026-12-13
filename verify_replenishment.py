@@ -10,6 +10,16 @@ from scipy.optimize import linprog
 from streamlit.testing.v1 import AppTest
 from labels import model_name
 
+# Reconstruct the prices independently from order lines known at the first decision.
+assert e.MARGIN == .3318
+first_week = e.raw.groupby('product_id').forecast_week.min()
+first_decision = (first_week + pd.DateOffset(weeks=1)).clip(lower=e.START)
+lines = e.dataco
+available = lines.date < lines['Product Card Id'].map(first_decision)
+median = lines.loc[available].groupby('Product Card Id')['Order Item Product Price'].median()
+assert np.allclose(e.COST, median.reindex(e.products).to_numpy() * .6682)
+print(f'PASS: historical median selling price × 66.82% matches estimated unit cost for {len(e.products)} SKUs.')
+
 for lead,budget_fixed in [(1,None),(2,10000.),(3,None)]:
     for model in e.METHODS:
         records=[]
@@ -32,6 +42,7 @@ for lead,budget_fixed in [(1,None),(2,10000.),(3,None)]:
             week=frame[frame.Week.eq(e.weeks[t])]
             positions=[np.where(e.products==sku)[0][0] for sku in week.SKU]
             assert np.array_equal(week.Recommended_Order_Quantity,orders[j,positions])
+            assert np.allclose(week.Unit_Purchase_Cost,e.COST[positions])
             assert np.allclose(week.Estimated_Purchase_Cost,orders[j,positions]*e.COST[positions])
             assert np.isclose(week.Estimated_Purchase_Cost.sum(),orders[j]@e.COST)
             assert week.Estimated_Purchase_Cost.sum()<=week.Weekly_Purchasing_Budget.iloc[0]+1e-5
@@ -90,6 +101,8 @@ with patch('scipy.optimize.linprog',wraps=linprog) as lp, patch.object(st,'downl
     assert actual.loc['Simulated fulfilled units','Poisson']==f'{example.Simulated_Fulfilled_Units_Later:,.0f}'
     assert actual.loc['Simulated unfilled units','Poisson']==f'{example.Simulated_Unmet_Units_Later:,.0f}'
     assert decision.loc['Recommended order (units)','Poisson']==f'{example[UNITS]:,.0f}'
+    assert decision.loc['Estimated purchase price per unit','Poisson']==f'${example.Unit_Purchase_Cost:,.2f}'
+    assert decision.loc['Estimated purchase spend','Poisson']==f'${example[UNITS]*example.Unit_Purchase_Cost:,.2f}'
     missing=pairs.loc[pairs.Recorded_Order_Units_Later.isna()].iloc[0]
     assert 'No recorded quantity' in sku_details(missing.SKU,missing.Week,{'Poisson':a})[1].iloc[0,0]
     assert 'outside the replay' in sku_details(example.SKU,e.END,{'Poisson':a})[1].iloc[0,0]

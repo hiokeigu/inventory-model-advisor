@@ -2,8 +2,11 @@ from html import escape
 from math import ceil
 import hashlib
 import importlib.util
+import os
 from pathlib import Path
 import streamlit as st
+import recommendations as advice
+import scenarios
 from comparison_table import render_comparison
 from model_chart import render_model_chart
 from plan_views import POISSON, SPEND, UNITS, render_plan_comparison, render_weekly_plan
@@ -56,6 +59,10 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .st-key-business_inputs .st-key-current_inventory [data-testid="stNumberInputContainer"] button {display:flex}
 .st-key-business_inputs .st-key-budget_multiplier input {text-align:center;font-weight:600}
 .st-key-business_inputs .st-key-apply_changes {margin-top:.6rem}
+.budget-context {font-size:.84rem;line-height:1.55;padding-bottom:.5rem;color:$highlight_text}
+.st-key-business_inputs .st-key-penalty_unit_tabs {margin-top:-.45rem}
+.budget-context div {display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.budget-context strong {font-variant-numeric:tabular-nums}
 .st-key-business_inputs {gap:.95rem!important}
 .st-key-business_inputs [data-testid="stSlider"] {margin:0 0 .35rem}
 .st-key-business_inputs [data-testid="stSliderTickBar"] {opacity:1!important;pointer-events:none}
@@ -94,7 +101,9 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .st-key-business_inputs .stButton button[kind="primary"]:hover {background:rgba(98,140,100,.42)!important}
 .st-key-business_inputs .stButton button[kind="primary"] p {color:$text!important;font-weight:600}
 @media (min-width:768px) and (max-height:890px) {
-  .st-key-business_inputs {gap:.78rem!important}
+  .st-key-business_inputs {gap:.58rem!important}
+  .st-key-business_inputs .st-key-apply_changes {margin-top:.15rem}
+  .budget-context {line-height:1.45}
   .st-key-business_inputs [data-testid="stNumberInputContainer"] {height:32px}
   .st-key-business_inputs [data-testid="stSlider"] [role="group"] > div {height:34px;padding-block:17px}
   .st-key-business_inputs [data-testid="stSliderTickBar"] {margin-top:-10px}
@@ -121,6 +130,42 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .st-key-save_plan_a button[kind="primary"] {background:$primary;border-color:$primary}
 .st-key-links {border-top:1px solid $rule;padding-top:.45rem;margin-top:.75rem}
 .st-key-links button p {font-size:.88rem;color:$primary;text-decoration:underline;text-underline-offset:3px}
+.price-example {background:$panel;border-left:3px solid $accent;padding:.7rem 1rem;margin-bottom:.9rem;
+  border-radius:0 8px 8px 0;line-height:1.6;color:$highlight_text;font-variant-numeric:tabular-nums}
+.st-key-recommendation {margin-top:.7rem;padding:1rem 1.15rem;background:$panel;
+  border-left:3px solid $accent;border-radius:0 10px 10px 0;gap:.55rem!important}
+.advice-title {font-size:1.2rem;font-weight:600;letter-spacing:-.02em;line-height:1.4}
+.st-key-recommendation button[kind="primary"] {background:$primary;border-color:$primary}
+.st-key-recommendation button[kind="primary"]:hover {background:$highlight_text}
+.st-key-recommendation button[kind="primary"]:disabled {background:$highlight;border-color:$border;opacity:1}
+.st-key-recommendation button[kind="primary"]:disabled p {color:$highlight_text}
+.advice-scope {font-size:.9rem;color:$primary;line-height:1.45}
+.advice-body {line-height:1.5;max-width:85ch;overflow-wrap:anywhere;padding:.55rem 0 .95rem}
+.brief-label {font-size:.92rem;font-weight:600;color:$primary;margin:.8rem 0 .15rem}
+.brief-verdict {font-size:1.25rem;line-height:1.35;font-family:Georgia,serif;color:$highlight_text}
+.trial-scroll {overflow-x:auto;margin:.65rem 0}
+.trial-scroll table {width:100%;font-variant-numeric:tabular-nums;font-size:.9rem}
+.trial-scroll :is(td,th) {text-align:right;border:0!important;border-bottom:1px solid $border!important;white-space:nowrap;padding:.45rem .65rem!important}
+.trial-scroll :is(td,th):first-child {text-align:left}
+.trial-scroll th {color:$primary}
+.trial-scroll tr:nth-child(-n+2) td {background:$card;font-weight:600}
+.trial-scroll tr:nth-child(3) td:first-child,.trial-scroll tr:nth-child(4) td:first-child {padding-left:1.4rem!important}
+.trial-change {font-size:.9rem;color:$primary;margin:.25rem 0 .6rem}
+@media (max-width:640px) {
+  .st-key-trial_result .advice-title {padding-left:2.4rem}
+  .st-key-trial_result {scroll-margin-top:3rem}
+  .trial-scroll table, .trial-scroll tbody {display:block}
+  .trial-scroll thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .trial-scroll tr {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .trial-scroll tr td:first-child {grid-column:1/-1;border:0!important;font-weight:600}
+  .trial-scroll tr td {padding:.4rem .15rem!important;font-size:clamp(.7rem,3.25vw,.88rem);white-space:normal;overflow-wrap:anywhere}
+  .trial-scroll tr td[data-label]::before {content:attr(data-label);display:block;font-size:.72rem;color:$primary;font-weight:400}
+}
+.st-key-trial_result {border-top:2px solid $accent;padding:.8rem 0;gap:.5rem!important}
+.st-key-trial_result button:focus-visible,.st-key-recommendation button:focus-visible {outline:2px solid $primary;outline-offset:3px}
+.advice-body p {margin:.25rem 0 .5rem}
+.advice-body strong {color:$highlight_text;margin-right:.4rem}
+.advice-assets {font-size:.88rem;color:$primary;margin-top:.45rem}
 .st-key-rec_card {background:$highlight;border:1px solid rgba(98,140,100,.35);border-radius:14px;padding:12px 14px 10px;min-height:118px;gap:.5rem!important}
 .st-key-rec_card [data-testid="stMarkdownContainer"] {margin:0!important}
 .rec-label {font-size:.78rem;color:#4f7a52}
@@ -165,10 +210,7 @@ def calculate(parameters, revision):
 def reference_spend(revision):
     """Average, lowest and highest weekly reference spend over the replay (the 1.0× budget)."""
     e = load_backend(revision)
-    spends = []
-    for t in e.sim_weeks[:-1]:  # no orders are placed in the final week
-        known = e.wide.loc[e.wide.index < e.weeks[t]].notna().any().to_numpy()
-        spends.append(float(e.RUN_RATE[t, known] @ e.COST[known]))
+    spends = [advice.weekly_reference(e, e.weeks[t]) for t in e.sim_weeks[:-1]]
     return sum(spends) / len(spends), min(spends), max(spends)
 
 
@@ -216,6 +258,156 @@ def budget_control():
     return number
 
 
+@st.cache_resource
+def analysis_limit():
+    return advice.RequestLimit()
+
+
+def api_key():
+    key = os.getenv('DEEPSEEK_API_KEY')
+    if not key:
+        try:
+            key = st.secrets.get('advisor', {}).get('DEEPSEEK_API_KEY') or st.secrets.get('DEEPSEEK_API_KEY')
+        except (st.errors.StreamlitSecretNotFoundError, ValueError, AttributeError):
+            return ''
+    return key.strip() if isinstance(key, str) else ''
+
+
+def run_trial(change, model, view):
+    """Compute first. A failed solver run must leave both input and applied state intact."""
+    current = st.session_state.applied_simulation
+    try:
+        params = change.apply(current['parameters'])
+        with st.spinner('Replaying 26 weeks with the suggested input…'):
+            result, plans = calculate(params, ENGINE_REVISION)
+    except Exception:
+        st.error('The scenario could not be simulated. Your inputs and saved plan are unchanged.')
+        return
+    trial = dict(before=current, model=model, change=change, view=view,
+                 objective=st.session_state.business_objective)
+    after = dict(result=result, plans=plans, parameters=params, revision=ENGINE_REVISION)
+    st.session_state.scenario_update = (after, change, trial)
+    st.rerun()
+
+
+def render_trial(trial, applied, pending):
+    change = trial['change']
+    rows = scenarios.trial_rows(trial['before'], applied, trial['model'])
+    original = 'Previous B' if trial['view'] == 'comparison' else 'Original'
+    with st.container(key='trial_result'):
+        st.markdown(f'<div class="advice-title" role="heading" aria-level="3">Scenario results</div>'
+                    f'<div class="trial-change">{escape(change.description)} · {escape(model_name(trial["model"]))} · 26 weeks</div>',
+                    unsafe_allow_html=True)
+        cost_diff, fill_diff = round(float(rows[0][-1]), 2), round(float(rows[1][-1]), 3)
+        cost_text = f"${abs(cost_diff):,.2f} {'lower' if cost_diff < 0 else 'higher'}" if cost_diff else 'unchanged'
+        fill_text = f"{abs(fill_diff):.3f} percentage points {'lower' if fill_diff < 0 else 'higher'}" if fill_diff else 'unchanged'
+        direction = advice.trial_outcome(trial['objective'], cost_diff, fill_diff)
+        st.markdown(f'**{direction}** Operating cost is {cost_text} and demand filled is {fill_text} compared with the previous settings.')
+        table = (f'<div class="trial-scroll"><table aria-label="Scenario results over 26 weeks"><thead><tr>'
+                 f'<th>Measure</th><th>{original}</th><th>Scenario</th><th>Change</th></tr></thead><tbody>')
+        for label, before, after, diff in rows:
+            rate = label == 'Demand filled'
+            def fmt(value):
+                return f'{value:.3f}%' if rate else f'${value:,.2f}'
+            delta = round(float(diff), 3 if rate else 2)
+            sign = '+' if delta > 0 else '−' if delta < 0 else ''
+            amount = f'{abs(delta):.3f} pp' if rate else fmt(abs(delta))
+            table += (f'<tr><td>{label}</td><td data-label="{original}">{fmt(before)}</td>'
+                      f'<td data-label="Scenario">{fmt(after)}</td><td data-label="Change">{sign}{amount}</td></tr>')
+        st.markdown(table + '</tbody></table></div>', unsafe_allow_html=True)
+        st.caption('Operating cost combines holding and unfilled-unit costs. Purchase spend uses cash. Ending stock is an asset.')
+        if change.index == 3:
+            st.caption('A different lead time also changes the last week when orders can arrive within the simulation.')
+        with st.container(horizontal=True):
+            if st.button('Restore previous inputs', key='restore_trial', disabled=pending):
+                st.session_state.scenario_update = (trial['before'], change, None)
+                st.rerun()
+            if st.button('Keep scenario', key='keep_trial', disabled=pending):
+                del st.session_state['trial']
+                st.rerun()
+        if pending:
+            st.caption('Revert your edits to restore the previous inputs, or apply them to end this comparison.')
+
+
+def render_analysis(brief, pending, model):
+    """Only the visible, applied plan can initiate an API request."""
+    identity = advice.fingerprint(brief)
+    cache = st.session_state.setdefault('analysis_cache', {})
+    notes = cache.get(identity)
+    comparing = brief['view'] == 'comparison'
+    scope = 'Poisson · Plan A vs Plan B' if brief['view'] == 'comparison' else next(iter(brief['plans']))
+    with st.container(key='recommendation'):
+        with st.container(horizontal=True, vertical_alignment='center', horizontal_alignment='distribute'):
+            st.markdown('<div class="advice-title" role="heading" aria-level="3">AI Recommendation</div>'
+                        f'<div class="advice-scope">{escape(scope)} · {escape(brief["objective"])}</div>',
+                        width='content', unsafe_allow_html=True)
+            pressed = st.button('Generate Analysis' if notes is None else 'Analysis ready',
+                                type='primary', key='analyze_' + identity, disabled=pending or notes is not None,
+                                help='DeepSeek V4 Pro receives the applied settings and aggregate results. No product or customer records.')
+        if pending:
+            st.caption('Apply your input changes before generating an analysis.')
+            return
+        if pressed and notes is None:
+            key = api_key()
+            error = ''
+            if not key:
+                error = 'AI is off. Set DEEPSEEK_API_KEY in Streamlit Secrets to enable it.'
+            else:
+                try:
+                    analysis_limit().reserve()
+                    with st.spinner('Comparing Plan A and Plan B…' if comparing else 'Reviewing your replenishment plan…'):
+                        notes = advice.generate(brief, key)
+                except advice.AnalysisError as exc:
+                    error = str(exc)
+            if notes:
+                if len(cache) >= 24:
+                    cache.pop(next(iter(cache)))
+                cache[identity] = notes
+                st.session_state.pop('analysis_error', None)
+                st.rerun()
+            else:
+                st.session_state.analysis_error = (identity, error)
+
+        failed_id, error = st.session_state.get('analysis_error', (None, ''))
+        if notes is None and failed_id != identity:
+            st.caption('Get a decision brief and a scenario to test.')
+            return
+        if notes is None:
+            st.caption(error + ' Showing the rule-based summary only.')
+        body = (f'<div class="brief-verdict">{escape(brief["title"])}</div>'
+                f'<div class="brief-label">Business Impact</div>{escape(brief["evidence"])}')
+        if comparing:
+            a, b = (brief['plans'][name]['full_period'] for name in ('Plan A', 'Plan B'))
+            cash = advice.difference(round(b['purchase_spend'] - a['purchase_spend'], 2), money=True)
+            stock = advice.difference(round(b['ending_stock_value'] - a['ending_stock_value'], 2), money=True)
+            body += (f'<div class="advice-assets">Separately, Plan B’s purchase spend is {cash} '
+                     f'and its ending inventory value is {stock}.</div>')
+        if notes:
+            body += '<div class="brief-label">Trade-offs &amp; Risks</div>'
+            if comparing:
+                for k, label in [('plan_a', 'Plan A'), ('plan_b', 'Plan B')]:
+                    body += f'<p><strong>{label}</strong>{escape(notes[k])}</p>'
+            else:
+                body += escape(notes['risk'])
+            prior_a = st.session_state.plan_a['parameters'] if comparing else None
+            choices = scenarios.options(st.session_state.applied_simulation['parameters'], prior_a)
+            change = choices[notes['scenario_id']]
+            target = 'Plan B · ' if comparing else ''
+            body += (f'<div class="brief-label">Suggested Action</div>'
+                     f'<strong>{target}{escape(change.description)}.</strong> {escape(notes["monitor"])}')
+        st.markdown(f'<div class="advice-body">{body}</div>', unsafe_allow_html=True)
+        if notes:
+            if 'trial' not in st.session_state:
+                if st.button('Try Suggested Scenario', key='try_' + identity, type='primary',
+                             help='Apply this one input and run the simulator. You can restore the previous inputs.'):
+                    run_trial(change, model, brief['view'])
+                st.caption('Runs the simulator only. Plan A stays saved.' if comparing else
+                           'Runs the simulator only. You can restore the previous inputs.')
+            else:
+                st.caption('Keep or restore the current trial before starting another one.')
+            st.caption('The app calculates the figures and ranking. DeepSeek V4 Pro interprets the risk and selects a test.')
+
+
 def order_summary(plans, week, model):
     orders = plans.loc[plans.Week.eq(week)]
     date = week.strftime('%b %d, %Y')
@@ -244,6 +436,18 @@ def comparison_sentence(saved, current, week):
     return (f'In the Poisson simulation for {week:%b %d, %Y}, Plan B orders {volume} '
             f'and spends {spend} compared with Plan A.')
 
+
+# Streamlit widget keys can only be changed before their widgets are instantiated.
+update = st.session_state.pop('scenario_update', None)
+if update:
+    simulation, change, trial = update
+    if simulation['revision'] == ENGINE_REVISION:
+        st.session_state[change.key] = simulation['parameters'][change.index]
+        st.session_state.applied_simulation = simulation
+        if trial:
+            st.session_state.trial = trial
+        else:
+            st.session_state.pop('trial', None)
 
 results_column=st.container()
 
@@ -275,7 +479,7 @@ with st.sidebar, st.container(key='business_inputs'):
     lead_label, lead_control = st.columns([1, 1], vertical_alignment='center')
     lead_label.markdown('**Lead Time**', help='Whole weeks between placing an order and receiving it. The simulation runs in weekly steps.')
     lead=lead_control.selectbox('Lead Time',[1,2,3],format_func=lambda value:f'{value} week'+('s' if value!=1 else ''),key='lead_time_weekly',label_visibility='collapsed')
-    budget_mode=field('Weekly Budget','× reference: a multiple of the reference spend, which is what the previous four weeks’ average demand would cost to buy. It changes week by week. $ / wk: a fixed cap on weekly order spend.',
+    budget_mode=field('Weekly Budget','Each week, sum each eligible item’s average units over the preceding four calendar weeks at its estimated purchase cost. Missing weeks contribute zero to this reference. Choose a multiplier or a fixed weekly cap.',
                       ['Multiplier','$/Week'],'budget_unit_tabs',stacked=True)
     budget=1.25
     budget_fixed=None
@@ -283,10 +487,11 @@ with st.sidebar, st.container(key='business_inputs'):
         budget=budget_control()
     else:
         budget_fixed=amount('Purchasing Budget ($/Week)', 'budget_fixed', 10000., 100.)
+    budget_context=st.empty()
     ref_mean, ref_low, ref_high = reference_spend(ENGINE_REVISION)
     if budget_mode=='Multiplier':
-        budget_note = (f'Reference ≈ ${ref_mean/1e3:,.1f}K/wk on average (${ref_low/1e3:,.0f}K–${ref_high/1e3:,.0f}K) · '
-                       f'budget ≈ ${budget*ref_mean/1e3:,.1f}K/wk')
+        budget_note = (f'Avg. reference ≈ ${ref_mean/1e3:,.1f}K/wk (${ref_low/1e3:,.0f}K–${ref_high/1e3:,.0f}K) · '
+                       f'avg. budget ≈ ${budget*ref_mean/1e3:,.1f}K/wk')
     else:
         budget_note = f'For scale: the reference spend averages ${ref_mean/1e3:,.1f}K/wk'
     st.markdown(f'<div class="unit-note">{escape(budget_note)}</div>', unsafe_allow_html=True)
@@ -300,6 +505,7 @@ with results_column:
                 (submitted and applied.get('parameters')!=draft_parameters)):
             with st.spinner('Simulating seven methods with weekly LP optimization…'):
                 computed,plans=calculate(draft_parameters,ENGINE_REVISION)
+            st.session_state.pop('trial', None)
             st.session_state.applied_simulation={'result':computed,'plans':plans,'parameters':draft_parameters,'revision':ENGINE_REVISION}
         applied=st.session_state.applied_simulation
         result=applied['result']
@@ -385,39 +591,105 @@ with results_column:
         render_plan_comparison(applied, draft_parameters)
 
     # Use the same applied rows and week as the visible plan, including after a lead-time change.
+    brief = None
+    active_week = st.session_state.plan_week
     if compare.open:
         poisson = applied['plans'].loc[applied['plans'].Model.eq(POISSON)]
         saved = st.session_state.get('plan_a')
         if saved and saved['parameters'] != applied['parameters']:
-            sentence = comparison_sentence(saved['plans'], poisson, st.session_state.compare_week)
+            active_week = st.session_state.compare_week
+            sentence = comparison_sentence(saved['plans'], poisson, active_week)
+            brief = advice.comparison_brief(applied, saved, active_week, objective)
         else:
             sentence = order_summary(poisson, st.session_state.plan_week, POISSON)
     else:
         sentence = order_summary(model_plans, st.session_state.plan_week, model_name(row.Model))
+        brief = advice.single_brief(applied, row, model_plans, active_week, objective,
+                                   engine.BASELINE, candidates.Model.tolist())
+    ref = advice.weekly_reference(engine, active_week)
+    cap = budget * ref if budget_fixed is None else budget_fixed
+    cap_label = f'{budget:g}× budget' if budget_fixed is None else 'Fixed budget'
+    if draft_parameters != applied['parameters']:
+        cap_label = 'Draft ' + cap_label.lower()
+    elif compare.open and brief:
+        cap_label = 'Plan B · ' + cap_label
+    budget_context.markdown(
+        f'<div class="budget-context">'
+        f'<div><span>4-week reference · {active_week:%b %d}</span><strong>${ref:,.2f}</strong></div>'
+        f'<div><span>{cap_label}</span><strong>${cap:,.2f}</strong></div></div>',
+        unsafe_allow_html=True)
     notice = '<span>Changes pending · Select Apply Changes to update the plan.</span>' if draft_parameters != applied['parameters'] else ''
     summary.markdown(f'<div class="plan-summary" role="status">{escape(sentence)}{notice}</div>',
                      unsafe_allow_html=True)
+    pending = draft_parameters != applied['parameters']
+    trial = st.session_state.get('trial')
+    if trial:
+        key = trial['change'].key
+        if not pending:
+            st.sidebar.markdown(f'<style>.st-key-{key} {{outline:2px solid #526b50;outline-offset:2px;border-radius:10px}}</style>', unsafe_allow_html=True)
+        render_trial(trial, applied, pending)
+    if brief:
+        render_analysis(brief, pending, POISSON if compare.open else row.Model)
 
     @st.dialog('Methodology')
     def methodology():
+        st.write('Generate Analysis sends applied inputs and aggregate results to DeepSeek on request. '
+                 'The app calculates the ranking and figures. AI interprets risk and picks a test from permitted inputs. Try Suggested Scenario runs one local simulation and keeps the original settings available to restore. '
+                 'The comparison uses Poisson for both plans. Different cost rates require a common basis for a cost ranking.')
         st.write('The simulation replays 26 weeks of DataCo orders from April 3 to September 25, 2017. '
                  'It compares six forecasting models with a four-week moving average.')
-        st.write('Each week, a linear program chooses how much to order within the purchasing budget. '
-                 'It uses each model’s past forecast errors to account for uncertainty and minimizes expected holding costs and the cost of unfilled units.')
-        st.write('Demand filled is the share of recorded units supplied. A best trade-off option has no competitor that is both cheaper and fills more demand.')
+        st.write(f'For each model, the simulator uses {engine.N_SCENARIOS} quantiles of past standardized forecast errors '
+                 'to build equally weighted demand scenarios for the arrival week. '
+                 f'With fewer than {engine.MIN_RESIDUALS} historical errors, it uses the point forecast alone.')
+        st.write('Each week, a linear program chooses a nonnegative order quantity for each eligible product '
+                 'within the purchasing budget. It minimizes the average holding and unfilled-unit costs across demand scenarios.')
+        st.write('Demand filled is the share of recorded units supplied. A best trade-off option has no competitor that improves one measure without worsening the other.')
         st.caption('Selected model windows in weeks · '+', '.join(f'{m} ({engine.selected[m][0]})' for m in engine.MODELS)+'.')
         st.caption('The app uses fixed forecasts. Model selection may overlap the evaluation period, so these results describe historical performance.')
         st.markdown('[Source Colab notebook](https://colab.research.google.com/drive/11l4MoVEO3ISTK1oTFFPnQTCF_EtvD9HN)')
 
-    @st.dialog('Assumptions')
+    @st.dialog('Assumptions', width='medium')
     def assumptions():
-        st.markdown('**Demand**  \nRecorded orders stand in for demand. Missing records remain unknown. '
-                    'For later delivery weeks, the simulation reuses the current forecast.')
-        st.markdown('**Inventory**  \nStarting stock is estimated from historical orders. Unused stock carries over each week without automatic write-offs.')
-        st.markdown('**Purchasing**  \nThe model makes decisions one week at a time and allows fractional units. '
-                    'It skips orders that would arrive after the simulation ends.')
-        st.markdown('**Operating cost**  \nThis includes holding costs and the cost of unfilled units. '
-                    'Purchases use the weekly budget. Ending inventory is shown separately as an asset.')
+        margin = engine.MARGIN
+        unit_cost = 100 * (1 - margin)
+        st.write('DataCo supplies order history. Inventory and costs are estimates.')
+        st.markdown('**Purchase price per unit**  \n'
+                    'For each SKU, we take the median selling price per unit before discounts. '
+                    f'The study assumes a **{margin:.2%}** retail gross margin based on [NYU Stern](https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html). '
+                    f'That leaves **{1-margin:.2%} of the median price** as the estimated cost to buy one unit.')
+        st.markdown('**Purchase spend**  \n'
+                    'Multiply each SKU’s order quantity by its estimated purchase price and add across SKUs. '
+                    'Weekly spend counts against the budget when orders are placed. The 26-week total sums those weekly amounts.')
+        st.markdown(f'<div class="price-example"><strong>Example</strong> · For an item with a $100 median selling price<br>'
+                    f'Purchase price per unit = $100 × (1 − {margin:.2%}) = <strong>${unit_cost:.2f}</strong><br>'
+                    f'Purchase spend for 10 units = 10 × ${unit_cost:.2f} = <strong>${unit_cost * 10:.2f}</strong></div>',
+                    unsafe_allow_html=True)
+        st.markdown('**Operating cost** includes only holding costs and penalties for unfilled units. '
+                    'Purchase spend is tracked separately. Remaining inventory is an asset valued at estimated purchase prices.')
+        with st.expander('Holding costs and unfilled units'):
+            st.markdown('**Holding cost**  \nFor each unit left at week-end, multiply its purchase price by the annual holding rate '
+                        'and divide by 52. The default annual rate is **15%**.')
+            st.markdown('**Cost per unfilled unit**  \nUnit gross profit equals the median selling price minus the estimated purchase price. '
+                        'Each unfilled unit incurs **50%** of that profit by default. Unfilled demand does not carry over.')
+            st.write('The original study tested four combinations of 15% or 35% annual holding cost and 50% or 100% of unit gross profit. '
+                     'In the dashboard you can change either rate or enter a flat amount per unit for that cost.')
+        with st.expander('Weekly budget and delivery timing'):
+            st.markdown('**Four-week reference**  \nFor each eligible SKU, average recorded units over the preceding four calendar weeks. '
+                        'Multiply by the estimated purchase price and sum across SKUs. Missing weeks contribute zero to this average.')
+            st.markdown('**Weekly budget**  \nThe study and dashboard default use **1.25×** each week’s reference. '
+                        'You can change the multiplier or set a fixed weekly cap. Unused budget expires each week.')
+            st.markdown('**Lead time**  \nThe study used **1 week**. The dashboard allows 1–3 weeks. '
+                        'The simulation reuses the current forecast through the arrival week. It allows fractional units '
+                        'and skips orders that would arrive after the simulation ends.')
+        with st.expander('Recorded demand, inventory and product eligibility'):
+            st.markdown('**Demand**  \nRecorded order units stand in for demand. A missing product-week leaves demand unknown '
+                        'and causes no stock deduction. Demand filled measures the share of recorded units supplied.')
+            st.markdown('**Eligibility and pricing**  \nA product becomes eligible after its first recorded week in the model dataset. '
+                        'We use DataCo’s `Order Item Product Price` from order lines before the first eligible decision. '
+                        'The estimated purchase price stays fixed throughout the simulation. Totals use unrounded prices and quantities.')
+            st.markdown('**Starting stock**  \nThe default is **1×** each product’s historical weekly average at entry. '
+                        'This average spans all prior calendar weeks in the dataset, with missing weeks contributing zero. '
+                        'Unused inventory carries forward without automatic write-offs.')
 
     with st.container(key='links', horizontal=True, horizontal_alignment='center', gap='medium'):
         if st.button('Methodology', type='tertiary'):
