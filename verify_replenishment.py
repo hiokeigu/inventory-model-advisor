@@ -72,8 +72,8 @@ with patch('scipy.optimize.linprog',wraps=linprog) as lp, patch.object(st,'downl
     saved=app.session_state['plan_a']
     a=saved['plans']
     assert a.Model.eq(POISSON).all()
-    assert any('same order quantities' in message.value for message in app.info)
-    assert 'Replace Plan A' in app.button(key='save_plan_a').label
+    assert any('Plan A saved' in text.value and 'To create' in text.value for text in app.markdown)
+    assert not any(item.key=='compare_week' for item in app.selectbox)
     assert lp.call_count==count
     default_summary=comparison_summary(app.session_state.applied_simulation['result'],e.BASELINE)
     assert '$2,284.11 lower' in default_summary and '15.77 more' in default_summary and '-0.026 percentage points' in default_summary
@@ -94,12 +94,15 @@ with patch('scipy.optimize.linprog',wraps=linprog) as lp, patch.object(st,'downl
 
     # Draft edits never change B. Apply changes each week's LP and keeps the saved A fixed.
     app.number_input(key='budget_multiplier').set_value(.75).run()
+    assert any('Apply Changes' in text.value and 'to create' in text.value for text in app.markdown)
     assert app.session_state.applied_simulation['parameters'][4]==1.25 and lp.call_count==count
     app.button(key='apply_changes').click().run()
     assert not app.exception and not app.error
     assert lp.call_count>count
     count=lp.call_count
     updated=app.session_state.applied_simulation
+    assert any('Plan B ready' in text.value for text in app.markdown)
+    assert 'Replace Plan A' in app.button(key='save_plan_a').label
     assert updated['parameters'][4]==.75 and app.session_state['plan_a']['parameters'][4]==1.25
     b=updated['plans'].loc[updated['plans'].Model.eq(POISSON)]
     assert b[SPEND].sum()<a[SPEND].sum()
@@ -121,7 +124,7 @@ with patch('scipy.optimize.linprog',wraps=linprog) as lp, patch.object(st,'downl
     assert app.session_state['plan_a']['plans'].equals(a)
     app.button(key='save_plan_a').click().run()
     assert app.session_state['plan_a']['parameters']==updated['parameters']
-    assert any('same order quantities' in item.value for item in app.info)
+    assert not any(item.key=='compare_week' for item in app.selectbox)
     app.button(key='clear_plan_a').click().run()
     assert 'plan_a' not in app.session_state and lp.call_count==count
 print('PASS: latest eligible default, closed weeks, SKU names and arrival outcomes, dynamic cost/service summary, saved A/B plans, budget changes and weekly SKU deltas.')

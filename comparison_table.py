@@ -27,7 +27,7 @@ def render_comparison(table, recommended):
         rows.append(f'<tr class="{highlight}">' + ''.join(cells) + '</tr>')
     markup = css("""<!doctype html><html><head><meta charset="utf-8"><style>
     *{box-sizing:border-box}body{margin:0;background:$bg;color:$text;font:14px system-ui,sans-serif}
-    .wrap{overflow-x:auto;border:1px solid $border;border-radius:10px}
+    .wrap{overflow-x:auto}
     table{border-collapse:collapse;width:100%;text-align:right;background:$card}
     th,td{padding:9px 10px;border-bottom:1px solid $rule;white-space:nowrap}
     th{background:$panel;font-weight:600}th:first-child,td:first-child{text-align:left}
@@ -55,4 +55,4 @@ def render_comparison(table, recommended):
       });
     });
     </script></body></html>"""
-    st.iframe(markup, height=48 + 36 * len(table), alt='Sortable model comparison')
+    st.iframe(markup, height='content', alt='Sortable model comparison')

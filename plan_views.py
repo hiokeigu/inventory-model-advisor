@@ -175,8 +175,7 @@ def compare_table(measures):
     st.table(pd.DataFrame(records).set_index('Measure'))
 
 
-def render_plan_comparison(applied):
-    st.caption('Poisson Regression under two sets of inputs. Plan A is saved for this session; Plan B is the currently applied settings.')
+def render_plan_comparison(applied, draft_parameters):
     saved = st.session_state.get('plan_a')
     if saved is not None and saved['revision'] != applied['revision']:
         del st.session_state['plan_a']
@@ -188,21 +187,44 @@ def render_plan_comparison(applied):
             'revision': applied['revision'], 'parameters': applied['parameters'],
             'metrics': current_metric.copy(), 'plans': current_plans.copy(),
         }
-    buttons = st.container(horizontal=True, gap='small')
-    save = clear = buttons
-    save.button('Save current settings as Plan A' if saved is None else 'Replace Plan A with current settings',
-                key='save_plan_a', on_click=save_current)
+    pending = draft_parameters != applied['parameters']
     if saved is None:
-        st.info('Save Plan A, then change an input and click Apply Changes to create Plan B.')
+        st.markdown('**1. Save your starting point**')
+        if pending:
+            st.markdown('Click **Apply Changes** in the sidebar before saving your new inputs.')
+        else:
+            st.write('Save the current inputs for this session. Both plans use Poisson Regression.')
+        st.button('Save current settings as Plan A', key='save_plan_a', on_click=save_current,
+                  type='primary', disabled=pending)
+        st.markdown('**2. Create Plan B**  \nChange a business input such as Budget, then click **Apply Changes** to compare the two plans here.')
         return
-    clear.button('Clear Plan A', key='clear_plan_a', on_click=st.session_state.pop, args=('plan_a', None))
+
+    ready = saved['parameters'] != applied['parameters']
+    if pending and draft_parameters == saved['parameters']:
+        guide = 'These edits match Plan A. Choose a different input to compare two plans.'
+    elif pending:
+        guide = 'Click <b>Apply Changes</b> in the sidebar to ' + ('update' if ready else 'create') + ' Plan B.'
+    elif ready:
+        guide = '<b>Plan B ready.</b> Compare the results below or apply new inputs to update Plan B.'
+    else:
+        guide = 'To create <b>Plan B</b>, change an input such as <b>Budget</b> in the sidebar, then click <b>Apply Changes</b>.'
+    st.markdown(f'<div class="plan-guide" role="status"><strong class="plan-saved">✓ Plan A saved</strong>'
+                f'<span>{guide}</span></div>', unsafe_allow_html=True)
+    st.caption('Both plans use Poisson Regression. Plan A stays saved for this session.'
+               + (' The comparison still shows your last applied inputs.' if pending and ready else ''))
+    with st.container(horizontal=True, gap='medium'):
+        if ready:
+            st.button('Replace Plan A with current settings', key='save_plan_a', on_click=save_current,
+                      type='tertiary', disabled=pending)
+        st.button('Clear Plan A', key='clear_plan_a', on_click=st.session_state.pop, args=('plan_a', None),
+                  type='tertiary')
+    if not ready:
+        return
 
     assumptions = pd.DataFrame({'Plan A': settings(saved['parameters']), 'Plan B': settings(applied['parameters'])})
     different = assumptions['Plan A'].ne(assumptions['Plan B'])
     if different.any():
         st.table(assumptions.loc[different])
-    else:
-        st.caption('Plan A and Plan B use identical settings.')
     if different[['Holding cost', 'Stockout penalty']].any():
         st.caption('Each plan’s operating cost uses its own cost rates.')
 
