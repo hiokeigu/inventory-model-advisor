@@ -1,11 +1,12 @@
 from html import escape
+from math import ceil
 import hashlib
 import importlib.util
 from pathlib import Path
 import streamlit as st
 from comparison_table import render_comparison
 from model_chart import render_model_chart
-from plan_views import render_plan_comparison, render_weekly_plan
+from plan_views import POISSON, SPEND, UNITS, render_plan_comparison, render_weekly_plan
 from theme import css
 
 st.set_page_config(page_title='Inventory Model Advisor', page_icon='◌', layout='wide', initial_sidebar_state=380, menu_items={'Get Help':None,'Report a bug':None,'About':None})
@@ -14,9 +15,8 @@ st.markdown(css('''<style>
 [data-testid="stAppViewContainer"], [data-testid="stMain"], .stMain, [data-testid="stMainBlockContainer"] {background:transparent!important}
 header[data-testid="stHeader"] {background:transparent!important}
 [data-testid="stToolbarActions"], [data-testid="stMainMenu"], [data-testid="stAppDeployButton"], [data-testid="stDecoration"], #MainMenu, footer {display:none!important}
-.block-container {max-width:1440px;padding-top:1.6rem}
+.stMain .block-container {max-width:1440px;padding-top:2.75rem;padding-bottom:2rem}
 h1,h2,h3,h4 {font-weight:500!important;letter-spacing:-.03em}
-h1 {font-family:Georgia,serif;font-size:2.6rem!important;padding-bottom:.4rem!important}
 h4 {font-size:1.05rem!important;padding:.2rem 0 0!important}
 
 /* Green glass sidebar (team reference): the same clear green-tinted glass, here over a white page.
@@ -31,20 +31,43 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
   background:radial-gradient(90% 24% at 0% 0%,rgba(98,140,100,.16),rgba(98,140,100,0) 70%),
              radial-gradient(60% 22% at 100% 62%,rgba(98,140,100,.07),rgba(98,140,100,0) 70%)}
 [data-testid="stSidebarResizeHandle"] {opacity:0}
-[data-testid="stSidebarHeader"] {padding:.85rem .9rem 0;height:3rem;min-height:0}
-[data-testid="stSidebarCollapseButton"] {display:block!important;visibility:visible!important}
+[data-testid="stSidebarHeader"] {justify-content:flex-start;padding:.85rem 1.15rem 0;height:3rem;min-height:0}
+[data-testid="stSidebarHeader"] [data-testid="stLogoSpacer"] {display:none}
+[data-testid="stSidebarCollapseButton"] {position:relative;z-index:2;display:block!important;visibility:visible!important;margin:0!important}
 [data-testid="stSidebarCollapseButton"] button {width:34px;height:34px;border-radius:9px!important;background:rgba(98,140,100,.14)!important;
   border:1px solid rgba(98,140,100,.42)!important;color:#4f7a52!important}
 [data-testid="stExpandSidebarButton"] {background:rgba(232,240,230,.9)!important;border:1px solid rgba(98,140,100,.42)!important;border-radius:10px!important;color:#4f7a52!important;
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 6px 16px rgba(40,70,44,.14)}
 [data-testid="stSidebarUserContent"] {padding:0 1.15rem 1.4rem}
+.st-key-business_inputs [data-testid="stMarkdownContainer"]:has(h1) {pointer-events:none}
+.st-key-business_inputs h1 {
+  color:$text;font-size:1.36rem!important;font-weight:600!important;line-height:34px;
+  margin:-3rem 0 0 3.4rem;padding:0;letter-spacing:-.035em;overflow-wrap:normal}
 .st-key-business_inputs [data-testid="stVerticalBlock"] {gap:.45rem}
 .st-key-business_inputs, .st-key-business_inputs p, .st-key-business_inputs label, .st-key-business_inputs h3,
 .st-key-business_inputs [data-testid="stMarkdownContainer"] {color:$text!important}
 .st-key-business_inputs h3 {font-size:1.08rem!important;padding:.1rem 0 .2rem!important;font-weight:600!important;letter-spacing:-.01em}
-.st-key-business_inputs .unit-note {color:$muted!important}
-.st-key-business_inputs hr {margin:.35rem 0;border-color:rgba(98,140,100,.18)!important}
-.st-key-business_objective [role="radiogroup"] {gap:.15rem;display:flex;flex-direction:column;align-items:stretch;width:100%}
+.st-key-business_inputs .unit-note {font-size:.8rem;color:$primary;line-height:1.3;margin-top:-.55rem}
+.st-key-business_inputs [data-testid="stHorizontalBlock"]:has(.st-key-holding_unit_tabs) {margin-top:.55rem}
+.st-key-business_inputs [data-testid="stHorizontalBlock"] {flex-wrap:nowrap;align-items:center}
+.st-key-business_inputs [data-testid="stColumn"] {min-width:0!important}
+.st-key-business_inputs [data-testid="stNumberInputContainer"] button {display:none}
+.st-key-business_inputs .st-key-current_inventory [data-testid="stNumberInputContainer"] button {display:flex}
+.st-key-business_inputs .st-key-budget_multiplier input {text-align:center;font-weight:600}
+.st-key-business_inputs .st-key-apply_changes {margin-top:.6rem}
+.st-key-business_inputs {gap:.95rem!important}
+.st-key-business_inputs [data-testid="stSlider"] {margin:0 0 .35rem}
+.st-key-business_inputs [data-testid="stSliderTickBar"] {opacity:1!important;pointer-events:none}
+.st-key-business_inputs [data-testid="stSliderTickBar"] p {font-size:.7rem;color:$primary!important}
+.st-key-business_inputs [data-testid="stSliderTickBar"]::before {
+  content:"";position:absolute;inset:-3px 0 auto;height:4px;
+  background:linear-gradient(to right,#91a58f 1px,transparent 1px) 0 0 / 10% 100%;border-right:1px solid #91a58f}
+.st-key-business_inputs [data-testid="stSliderThumbValue"] {visibility:hidden}
+.st-key-business_inputs [data-testid="stSlider"]:is(:active,:focus-within) [data-testid="stSliderThumbValue"] {
+  visibility:visible;background:$card;padding:0 .35rem;border-radius:4px;box-shadow:0 1px 4px #293c3020}
+.plan-summary {border-left:3px solid $accent;padding:.1rem .9rem;margin-bottom:1rem;font-size:1.08rem;line-height:1.45;color:$text}
+.plan-summary span {display:block;color:$primary;font-size:.86rem;margin-top:.2rem}
+.st-key-business_objective [role="radiogroup"] {padding-top:.85rem;gap:.15rem;display:flex;flex-direction:column;align-items:stretch;width:100%}
 .st-key-business_objective, .st-key-business_objective > div, .st-key-business_objective [role="radiogroup"] {width:100%!important;max-width:none!important}
 .st-key-business_objective [role="radiogroup"] > div, .st-key-business_objective [role="radiogroup"] > div > label {width:100%!important;max-width:none!important}
 .st-key-business_objective [role="radiogroup"] > div {padding:.4rem .6rem;border-radius:10px;margin:0;width:100%;box-sizing:border-box}
@@ -66,9 +89,34 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
   box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
 .st-key-business_inputs .stButton button[kind="primary"]:hover {background:rgba(98,140,100,.42)!important}
 .st-key-business_inputs .stButton button[kind="primary"] p {color:$text!important;font-weight:600}
+@media (min-width:768px) and (max-height:890px) {
+  .st-key-business_inputs {gap:.78rem!important}
+  .st-key-business_inputs [data-testid="stNumberInputContainer"] {height:32px}
+  .st-key-business_inputs [data-testid="stSlider"] [role="group"] > div {height:34px;padding-block:17px}
+  .st-key-business_inputs [data-testid="stSliderTickBar"] {margin-top:-10px}
+  .st-key-business_inputs [role="radiogroup"] > div {padding-block:.25rem}
+}
 
-.unit-note {font-weight:400;font-size:.82rem}
-.eyebrow {font-size:.72rem;letter-spacing:.14em;color:$muted;text-transform:uppercase;margin:-.2rem 0 1.1rem}
+.st-key-comparison h2 {font-size:clamp(1.5rem,2.2vw,2rem)!important;padding:.45rem 0 .6rem}
+.st-key-comparison {gap:0!important}
+.st-key-model_views [role="tablist"] {gap:1.25rem;justify-content:flex-end}
+.st-key-model_views [role="tab"] {min-width:3.2rem}
+.st-key-model_views [role="tab"][aria-selected="true"] p {font-weight:600;color:$primary}
+/* Keep the cost and fill-rate rows aligned when the sidebar narrows the graph. */
+.st-key-graph_area {overflow-x:auto}
+.st-key-graph_area [data-testid="stHorizontalBlock"] {
+  display:grid;grid-template-columns:minmax(430px,1.7fr) minmax(265px,1fr);min-width:730px}
+.st-key-graph_area [data-testid="stColumn"] {width:100%!important;min-width:0!important}
+.st-key-graph_area > [data-testid="stElementContainer"]:has([data-testid="stVegaLiteChart"]) {min-width:680px}
+@media (min-width:350px) {
+  .st-key-comparison h4 {position:absolute;top:.4rem;left:0;z-index:1;padding:0}
+}
+.plan-guide {display:flex;gap:.6rem .9rem;align-items:center;flex-wrap:wrap;line-height:1.4}
+.plan-guide span {flex:1 1 15rem}
+.plan-saved {background:$highlight;color:$highlight_text;border-radius:.5rem;padding:.45rem .8rem}
+.st-key-save_plan_a button[kind="primary"] {background:$primary;border-color:$primary}
+.st-key-links {border-top:1px solid $rule;padding-top:.45rem;margin-top:.75rem}
+.st-key-links button p {font-size:.88rem;color:$primary;text-decoration:underline;text-underline-offset:3px}
 .st-key-rec_card {background:$highlight;border:1px solid rgba(98,140,100,.35);border-radius:14px;padding:12px 14px 10px;min-height:118px;gap:.5rem!important}
 .st-key-rec_card [data-testid="stMarkdownContainer"] {margin:0!important}
 .rec-label {font-size:.78rem;color:#4f7a52}
@@ -77,8 +125,13 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .st-key-rec_card [data-baseweb="select"] > div {background:rgba(255,255,255,.7)!important;border-color:rgba(98,140,100,.35)!important;min-height:34px}
 [data-testid="stMetric"] {min-height:118px;background:rgba(255,255,255,.85);border:1px solid $border;border-radius:14px;padding:12px 14px 10px;box-shadow:0 1px 3px rgba(41,60,48,.05)}
 [data-testid="stMetricLabel"] {font-size:.78rem;color:$muted}
+[data-testid="stMetricLabel"] p {white-space:normal;line-height:1.25}
 [data-testid="stMetricValue"] {font-family:Georgia,serif;font-size:clamp(1.35rem,2.1vw,2.2rem)}
 [data-testid="stMetricDelta"] {font-size:.76rem}
+@media (max-width:640px) {
+  .st-key-rec_card, [data-testid="stMetric"] {min-height:0}
+  .st-key-comparison h2 {line-height:1.2}
+}
 [data-testid="stExpander"] details {border-color:$rule}
 </style>'''), unsafe_allow_html=True)
 
@@ -108,63 +161,108 @@ def calculate(parameters, revision):
 SHORT_LABELS={'% / Year':'% / yr','$/Unit/Week':'$ / wk','% of Gross Profit':'% GP',
               '$/Unit':'$ / unit','Multiplier':'× ref','$/Week':'$ / wk'}
 
-def field(title, help_text, options=None, key=None, note=None):
-    """Header row: title with tooltip on the left; unit switch or unit note on the right."""
+def field(title, help_text, options, key):
+    """Place the unit switch beside the name of the cost or budget."""
     heading, side = st.columns([1.25, 1], vertical_alignment='center')
     heading.markdown(f'**{title}**', help=help_text)
-    if options:
-        return side.segmented_control(title+' units', options, default=options[0],
-                                      selection_mode='single', required=True,
-                                      format_func=SHORT_LABELS.get,
-                                      label_visibility='collapsed', key=key)
-    if note:
-        side.markdown(f'<div class="unit-note" style="text-align:right">{note}</div>', unsafe_allow_html=True)
-    return None
+    return side.segmented_control(title+' units', options, default=options[0], width='stretch',
+                                  selection_mode='single', required=True,
+                                  format_func=SHORT_LABELS.get,
+                                  label_visibility='collapsed', key=key)
 
-st.title('Inventory Model Advisor')
+
+def amount(label, key, default, step, target=st):
+    if key not in st.session_state:
+        st.session_state[key] = default
+    return target.number_input(label, min_value=0., value=None, step=step, key=key,
+                               label_visibility='collapsed', required=True, persist_state='page')
+
+
+def budget_changed():
+    st.session_state.budget_multiplier = st.session_state.budget_multiplier_slider
+
+
+def budget_control():
+    track, entry = st.columns([2.4, 1], vertical_alignment='center')
+    label = 'Purchasing Budget (× Recent Weekly Cost)'
+    number = amount(label, 'budget_multiplier', 1.25, .05, entry)
+    # Retain an extended scale for the session if the user types above 2.5×.
+    limit = max(st.session_state.get('budget_multiplier_scale', 2.5), ceil(number / 2.5) * 2.5)
+    st.session_state.budget_multiplier_scale = limit
+    if st.session_state.get('budget_multiplier_slider') != number:
+        st.session_state.budget_multiplier_slider = number
+    step = .05 if abs(number - round(number / .05) * .05) < 1e-8 else .01
+    track.slider(label + ' slider', 0., limit, step=step, format='%.2f×',
+                 label_visibility='collapsed', key='budget_multiplier_slider', on_change=budget_changed)
+    return number
+
+
+def order_summary(plans, week, model):
+    orders = plans.loc[plans.Week.eq(week)]
+    date = week.strftime('%b %d, %Y')
+    if not orders.Order_Allowed.any():
+        return f'For {date}, the simulation skips replenishment because delivery would fall after the final week.'
+    units = orders[UNITS].sum()
+    if units < 0.005:
+        return f'For {date}, the simulated {model} plan calls for no new orders.'
+    spend = orders[SPEND].sum()
+    budget = orders.Weekly_Purchasing_Budget.iloc[0]
+    arrival = orders.Arrival_Week.iloc[0].strftime('%b %d')
+    share = f' ({spend / budget:.1%} of the weekly budget)' if budget > 0 else ''
+    return (f'In the {date} simulation, the {model} plan orders {units:,.2f} units '
+            f'for delivery on {arrival}, spending ${spend:,.2f}{share}.')
+
+
+def comparison_sentence(saved, current, week):
+    a, b = [plan.loc[plan.Week.eq(week)] for plan in (saved, current)]
+    units = round(b[UNITS].sum() - a[UNITS].sum(), 2)
+    cost = round(b[SPEND].sum() - a[SPEND].sum(), 2)
+    volume = (f'{abs(units):,.2f} {"more" if units > 0 else "fewer"} units' if units
+              else 'the same number of units')
+    spend = (f'${abs(cost):,.2f} {"more" if cost > 0 else "less"}' if cost
+             else 'the same amount')
+    return (f'In the Poisson simulation for {week:%b %d, %Y}, Plan B orders {volume} '
+            f'and spends {spend} compared with Plan A.')
+
+
 results_column=st.container()
 
 with st.sidebar, st.container(key='business_inputs'):
+    st.title('Inventory Model Advisor', anchor=False)
     st.markdown('### Business Objective')
     objective=st.radio('Business Objective',['Minimize Total Operating Cost','Maximize Fill Rate','Balanced (Pareto)'],label_visibility='collapsed',key='business_objective')
     st.markdown('### Business Inputs')
     holding_mode=field('Holding Cost','% / yr: annual share of each SKU’s estimated purchase cost, charged weekly (÷ 52). $ / wk: one weekly charge per unit for all SKUs.',
                        ['% / Year','$/Unit/Week'],'holding_unit_tabs')
-    box=st
     carry=.15
     holding_fixed=None
     if holding_mode=='% / Year':
-        carry=box.number_input('Holding Cost (% / Year)',min_value=0.,value=15.,step=1.,key='holding_percent',label_visibility='collapsed')/100
+        carry=amount('Holding Cost (% / Year)', 'holding_percent', 15., 1.)/100
     else:
-        holding_fixed=box.number_input('Holding Cost ($/Unit/Week)',min_value=0.,value=.10,step=.01,key='holding_fixed',label_visibility='collapsed')
-    st.divider()
+        holding_fixed=amount('Holding Cost ($/Unit/Week)', 'holding_fixed', .10, .01)
     penalty_mode=field('Stockout Penalty','% GP: share of each SKU’s estimated gross profit (assumed 33.18% margin) per unmet unit. $ / unit: one charge per unmet unit for all SKUs.',
                        ['% of Gross Profit','$/Unit'],'penalty_unit_tabs')
-    box=st
     penalty=.5
     penalty_fixed=None
     if penalty_mode=='% of Gross Profit':
-        penalty=box.number_input('Stockout Penalty (% of Gross Profit)',min_value=0.,value=50.,step=10.,key='penalty_percent',label_visibility='collapsed')/100
+        penalty=amount('Stockout Penalty (% of Gross Profit)', 'penalty_percent', 50., 10.)/100
     else:
-        penalty_fixed=box.number_input('Stockout Penalty ($/Unit)',min_value=0.,value=10.,step=1.,key='penalty_fixed',label_visibility='collapsed')
-    st.divider()
-    field('Inventory','Starting stock = historical average weekly demand × this multiplier. A DataCo demo assumption, not observed company stock.',
-          note='× avg demand')
-    initial=st.number_input('Current Inventory (× Average Weekly Demand)',min_value=0.,value=1.,step=.25,key='current_inventory',label_visibility='collapsed')
-    st.divider()
+        penalty_fixed=amount('Stockout Penalty ($/Unit)', 'penalty_fixed', 10., 1.)
+    inventory_label, inventory_control = st.columns([1, 1], vertical_alignment='center')
+    inventory_label.markdown('**Inventory**', help='Starting stock = historical average weekly demand × this multiplier. A DataCo demo assumption, not observed company stock.')
+    inventory_label.markdown('<div class="unit-note">× avg demand</div>', unsafe_allow_html=True)
+    initial=amount('Current Inventory (× Average Weekly Demand)', 'current_inventory', 1., .25, inventory_control)
     lead_label, lead_control = st.columns([1, 1], vertical_alignment='center')
     lead_label.markdown('**Lead Time**', help='Whole weeks between placing an order and receiving it. The simulation runs in weekly steps.')
     lead=lead_control.selectbox('Lead Time',[1,2,3],format_func=lambda value:f'{value} week'+('s' if value!=1 else ''),key='lead_time_weekly',label_visibility='collapsed')
-    st.divider()
     budget_mode=field('Budget','× ref: multiple of the previous four weeks’ average demand, valued at purchase cost. $ / wk: a fixed cap on weekly order spend.',
                       ['Multiplier','$/Week'],'budget_unit_tabs')
-    box=st
     budget=1.25
     budget_fixed=None
     if budget_mode=='Multiplier':
-        budget=box.number_input('Purchasing Budget (× Recent Weekly Cost)',min_value=0.,value=1.25,step=.05,key='budget_multiplier',label_visibility='collapsed')
+        budget=budget_control()
     else:
-        budget_fixed=box.number_input('Purchasing Budget ($/Week)',min_value=0.,value=10000.,step=100.,key='budget_fixed',label_visibility='collapsed')
+        budget_fixed=amount('Purchasing Budget ($/Week)', 'budget_fixed', 10000., 100.)
     submitted=st.button('Apply Changes',type='primary',width='stretch',key='apply_changes')
     draft_parameters=(carry,penalty,initial,lead,budget,holding_fixed,penalty_fixed,budget_fixed)
 
@@ -194,14 +292,13 @@ with results_column:
     candidates=candidates.sort_values('Total_Simulated_Cost',kind='stable')
     label='Recommended' if len(candidates)==1 else ('Pareto candidates' if objective=='Balanced (Pareto)' else 'Recommended · tie')
 
-    st.markdown('<div class="eyebrow">DataCo historical simulation · Apr 3 – Sep 25, 2017 · 26 weeks</div>',unsafe_allow_html=True)
-
     def compact(value, signed=False):
         """$17.4K-style display; exact figures stay in tooltips, the chart, the table and CSVs."""
         size=abs(value)
         text=f'${size/1e6:.2f}M' if size>=1e6 else f'${size/1e3:.1f}K' if size>=1e3 else f'${size:,.0f}'
         return ('-' if value<0 else '+' if signed else '')+text
 
+    summary = st.empty()
     # Header row: recommendation card plus three KPI cards.
     rec_col,a,b,c=st.columns([1.15,1,1,1],gap='small')
     with rec_col, st.container(key='rec_card'):
@@ -230,9 +327,13 @@ with results_column:
              money_delta(row.Final_Inventory_Value-reference.Final_Inventory_Value),delta_color='off',
              help=f'Exact: ${row.Final_Inventory_Value:,.2f} of stock left at purchase cost; reported separately from operating cost')
 
-    st.markdown('#### Model comparison')
-    render_model_chart(result, candidates.Model.tolist(), row.Model, objective, engine.BASELINE)
-    with st.expander('All models · table'):
+    with st.container(key='comparison'):
+        st.header(objective, anchor=False)
+        st.markdown('#### Model comparison')
+        graph, table_view = st.tabs(['Graph', 'Table'], key='model_views')
+    with graph, st.container(key='graph_area'):
+        render_model_chart(result, candidates.Model.tolist(), row.Model, objective, engine.BASELINE)
+    with table_view:
         table=result[['Model','Total_Simulated_Cost','Fill_Rate','Final_Inventory_Value','Pareto']].rename(columns={'Total_Simulated_Cost':'Total Operating Cost','Fill_Rate':'Fill Rate','Final_Inventory_Value':'Ending Inventory Value','Pareto':'Pareto efficient'})
         # Default order: recommended model(s) first, then operating cost ascending. Headers re-sort in the browser.
         table=(table.assign(_rank=~table.Model.isin(candidates.Model))
@@ -240,26 +341,50 @@ with results_column:
         render_comparison(table, candidates.Model.tolist())
         st.download_button('Download comparison CSV',result.to_csv(index=False),'inventory_comparison.csv','text/csv',type='tertiary',icon=':material/download:')
 
-    weekly, compare = st.tabs(['Replenishment plan', 'Compare plans A / B'], key='decision_views')
+    weekly, compare = st.tabs(['Replenishment plan', 'Compare plans A / B'], key='decision_views', on_change='rerun')
     with weekly:
         model_plans = applied['plans'].loc[applied['plans'].Model.eq(row.Model)]
         render_weekly_plan(model_plans, row.Model, applied['parameters'])
     with compare:
-        render_plan_comparison(applied)
+        render_plan_comparison(applied, draft_parameters)
 
-    with st.expander('Methodology & assumptions'):
-        st.table({
-            'Area':['Forecasting models','Forecasting uncertainty','Optimization','Cost calculation','Inventory treatment','Lead time','Dataset'],
-            'Summary':['Six trained models + four-week moving average baseline',
-                       'Model-specific historical error buffers',
-                       'Weekly budget-constrained linear programming',
-                       'Holding cost + stockout penalty',
-                       'Carried forward; no automatic write-off',
-                       'Current forecast approximates future demand',
-                       'DataCo historical orders · 26-week simulation']
-        })
-        st.caption('Selected model windows: '+', '.join(f'{m} ({engine.selected[m][0]})' for m in engine.MODELS)+'.')
-        st.caption('Recorded orders proxy demand; forecasts are fixed and never retrained in the app. Purchase spend limits orders and is not added to operating cost; ending inventory is reported separately as an asset. '
-                   'Order quantities are continuous and the optimizer is myopic; orders arriving after the horizon are suppressed. Lead time carries the current forecast forward rather than fitting multi-step forecasts. '
-                   'Missing demand records remain unknown. Model-window selection may overlap evaluation weeks, so results are retrospective.')
+    # Use the same applied rows and week as the visible plan, including after a lead-time change.
+    if compare.open:
+        poisson = applied['plans'].loc[applied['plans'].Model.eq(POISSON)]
+        saved = st.session_state.get('plan_a')
+        if saved and saved['parameters'] != applied['parameters']:
+            sentence = comparison_sentence(saved['plans'], poisson, st.session_state.compare_week)
+        else:
+            sentence = order_summary(poisson, st.session_state.plan_week, POISSON)
+    else:
+        sentence = order_summary(model_plans, st.session_state.plan_week, row.Model)
+    notice = '<span>Changes pending · Select Apply Changes to update the plan.</span>' if draft_parameters != applied['parameters'] else ''
+    summary.markdown(f'<div class="plan-summary" role="status">{escape(sentence)}{notice}</div>',
+                     unsafe_allow_html=True)
+
+    @st.dialog('Methodology')
+    def methodology():
+        st.write('The simulation replays 26 weeks of DataCo orders from April 3 to September 25, 2017. '
+                 'It compares six forecasting models with a four-week moving average.')
+        st.write('Each week, a linear program chooses how much to order within the purchasing budget. '
+                 'It uses each model’s past forecast errors to account for uncertainty and minimizes expected holding costs and stockout penalties.')
+        st.write('Fill rate measures the share of recorded units supplied. A Pareto candidate has no competitor that improves one objective without worsening the other.')
+        st.caption('Selected model windows in weeks · '+', '.join(f'{m} ({engine.selected[m][0]})' for m in engine.MODELS)+'.')
+        st.caption('The app uses fixed forecasts. Model selection may overlap the evaluation period, so these results describe historical performance.')
         st.markdown('[Source Colab notebook](https://colab.research.google.com/drive/11l4MoVEO3ISTK1oTFFPnQTCF_EtvD9HN)')
+
+    @st.dialog('Assumptions')
+    def assumptions():
+        st.markdown('**Demand**  \nRecorded orders stand in for demand. Missing records remain unknown. '
+                    'For later delivery weeks, the simulation reuses the current forecast.')
+        st.markdown('**Inventory**  \nStarting stock is estimated from historical orders. Unused stock carries over each week without automatic write-offs.')
+        st.markdown('**Purchasing**  \nThe model makes decisions one week at a time and allows fractional units. '
+                    'It skips orders that would arrive after the simulation ends.')
+        st.markdown('**Operating cost**  \nThis includes holding costs and stockout penalties. '
+                    'Purchases use the weekly budget. Ending inventory is shown separately as an asset.')
+
+    with st.container(key='links', horizontal=True, horizontal_alignment='center', gap='medium'):
+        if st.button('Methodology', type='tertiary'):
+            methodology()
+        if st.button('Assumptions', type='tertiary'):
+            assumptions()

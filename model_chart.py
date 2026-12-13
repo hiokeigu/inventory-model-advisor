@@ -47,7 +47,9 @@ def ranked_chart(f, objective):
     base = alt.Chart(f).properties(height=row_h * len(f))
 
     cmax = f.Total_Simulated_Cost.max()
-    cost_x = alt.X('Total_Simulated_Cost:Q', title='Operating cost', scale=alt.Scale(domain=[0, cmax * 1.18]),
+    # Reserve room for the dollar label even when the sidebar is open.
+    cost_x = alt.X('Total_Simulated_Cost:Q', title='Operating cost',
+                   scale=alt.Scale(domain=[0, cmax], rangeMax=alt.ExprRef(expr='width - 68')),
                    axis=alt.Axis(format='$,.0f', tickCount=3, grid=True))
     bars = base.mark_bar(height=16, cornerRadiusEnd=8).encode(x=cost_x, y=y, color=color, tooltip=_tooltip())
     cost_text = base.mark_text(align='left', dx=6, fontSize=12).encode(
@@ -56,7 +58,7 @@ def ranked_chart(f, objective):
     cost = (bars + cost_text)
 
     lo, hi = f.Fill_Rate.min(), f.Fill_Rate.max()
-    pad = max((hi - lo) * .25, .0005)
+    pad = max((hi - lo) * .38, .0005)
     fill_x = alt.X('Fill_Rate:Q', title='Fill rate', scale=alt.Scale(domain=[lo - pad, hi + pad], nice=False),
                    axis=alt.Axis(format='.1%', tickCount=4, grid=True))
     y_hidden = alt.Y('Name:N', sort=names, title=None, axis=None)
