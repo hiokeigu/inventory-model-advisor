@@ -8,6 +8,7 @@ from comparison_table import render_comparison
 from model_chart import render_model_chart
 from plan_views import POISSON, SPEND, UNITS, render_plan_comparison, render_weekly_plan
 from theme import css
+from labels import model_name, objective_name
 
 st.set_page_config(page_title='Inventory Model Advisor', page_icon='◌', layout='wide', initial_sidebar_state=380, menu_items={'Get Help':None,'Report a bug':None,'About':None})
 st.markdown(css('''<style>
@@ -158,13 +159,17 @@ def calculate(parameters, revision):
         budget_per_week=budget_fixed,include_plans=True)
 
 # Stored option values stay unchanged; only the on-screen labels are shortened.
-SHORT_LABELS={'% / Year':'% / yr','$/Unit/Week':'$ / wk','% of Gross Profit':'% GP',
+SHORT_LABELS={'% / Year':'% / yr','$/Unit/Week':'$ / wk','% of Gross Profit':'% gross profit',
               '$/Unit':'$ / unit','Multiplier':'× ref','$/Week':'$ / wk'}
 
-def field(title, help_text, options, key):
-    """Place the unit switch beside the name of the cost or budget."""
-    heading, side = st.columns([1.25, 1], vertical_alignment='center')
-    heading.markdown(f'**{title}**', help=help_text)
+def field(title, help_text, options, key, stacked=False):
+    """Place the unit switch beside the name of the cost or budget, or under it when the labels are long."""
+    if stacked:
+        st.markdown(f'**{title}**', help=help_text)
+        side = st
+    else:
+        heading, side = st.columns([1.25, 1], vertical_alignment='center')
+        heading.markdown(f'**{title}**', help=help_text)
     return side.segmented_control(title+' units', options, default=options[0], width='stretch',
                                   selection_mode='single', required=True,
                                   format_func=SHORT_LABELS.get,
@@ -230,9 +235,9 @@ results_column=st.container()
 with st.sidebar, st.container(key='business_inputs'):
     st.title('Inventory Model Advisor', anchor=False)
     st.markdown('### Business Objective')
-    objective=st.radio('Business Objective',['Minimize Total Operating Cost','Maximize Fill Rate','Balanced (Pareto)'],label_visibility='collapsed',key='business_objective')
+    objective=st.radio('Business Objective',['Minimize Total Operating Cost','Maximize Fill Rate','Balanced (Pareto)'],format_func=objective_name,label_visibility='collapsed',key='business_objective')
     st.markdown('### Business Inputs')
-    holding_mode=field('Holding Cost','% / yr: annual share of each SKU’s estimated purchase cost, charged weekly (÷ 52). $ / wk: one weekly charge per unit for all SKUs.',
+    holding_mode=field('Holding Cost','What it costs to keep unsold stock: storage, insurance and money tied up. % / yr: annual share of each item’s purchase cost, charged weekly (÷ 52). $ / wk: one weekly charge per unit for all items.',
                        ['% / Year','$/Unit/Week'],'holding_unit_tabs')
     carry=.15
     holding_fixed=None
@@ -240,14 +245,14 @@ with st.sidebar, st.container(key='business_inputs'):
         carry=amount('Holding Cost (% / Year)', 'holding_percent', 15., 1.)/100
     else:
         holding_fixed=amount('Holding Cost ($/Unit/Week)', 'holding_fixed', .10, .01)
-    penalty_mode=field('Stockout Penalty','% GP: share of each SKU’s estimated gross profit (assumed 33.18% margin) per unmet unit. $ / unit: one charge per unmet unit for all SKUs.',
-                       ['% of Gross Profit','$/Unit'],'penalty_unit_tabs')
+    penalty_mode=field('Cost per Unfilled Unit','What you lose for each unit a customer wants but you can’t supply. % gross profit: share of that item’s estimated gross profit (assumed 33.18% margin) for each unfilled unit. $ / unit: one flat amount for each unfilled unit.',
+                       ['% of Gross Profit','$/Unit'],'penalty_unit_tabs',stacked=True)
     penalty=.5
     penalty_fixed=None
     if penalty_mode=='% of Gross Profit':
-        penalty=amount('Stockout Penalty (% of Gross Profit)', 'penalty_percent', 50., 10.)/100
+        penalty=amount('Cost per Unfilled Unit (% of Gross Profit)', 'penalty_percent', 50., 10.)/100
     else:
-        penalty_fixed=amount('Stockout Penalty ($/Unit)', 'penalty_fixed', 10., 1.)
+        penalty_fixed=amount('Cost per Unfilled Unit ($/Unit)', 'penalty_fixed', 10., 1.)
     inventory_label, inventory_control = st.columns([1, 1], vertical_alignment='center')
     inventory_label.markdown('**Inventory**', help='Starting stock = historical average weekly demand × this multiplier. A DataCo demo assumption, not observed company stock.')
     inventory_label.markdown('<div class="unit-note">× avg demand</div>', unsafe_allow_html=True)
@@ -290,7 +295,7 @@ with results_column:
         candidates=result.loc[result.Total_Simulated_Cost==result.Total_Simulated_Cost.min()]
     # Candidates follow the table's default order (operating cost ascending).
     candidates=candidates.sort_values('Total_Simulated_Cost',kind='stable')
-    label='Recommended' if len(candidates)==1 else ('Pareto candidates' if objective=='Balanced (Pareto)' else 'Recommended · tie')
+    label='Recommended' if len(candidates)==1 else ('Best trade-off options' if objective=='Balanced (Pareto)' else 'Recommended · tie')
 
     def compact(value, signed=False):
         """$17.4K-style display; exact figures stay in tooltips, the chart, the table and CSVs."""
@@ -303,14 +308,14 @@ with results_column:
     rec_col,a,b,c=st.columns([1.15,1,1,1],gap='small')
     with rec_col, st.container(key='rec_card'):
         if len(candidates)>1:
-            note=f'{len(candidates)} Pareto candidates' if objective=='Balanced (Pareto)' else f'Recommended · {len(candidates)} models tie exactly'
+            note=f'{len(candidates)} best trade-off options' if objective=='Balanced (Pareto)' else f'Recommended · {len(candidates)} models tie exactly'
             st.markdown(f'<div class="rec-label">{note}</div>',unsafe_allow_html=True)
-            chosen=st.selectbox('Inspect candidate metrics',candidates.Model.tolist(),label_visibility='collapsed')
+            chosen=st.selectbox('Inspect candidate metrics',candidates.Model.tolist(),format_func=model_name,label_visibility='collapsed')
             row=candidates.loc[candidates.Model==chosen].iloc[0]
         else:
             row=candidates.iloc[0]
-            note='Lowest operating cost' if objective=='Minimize Total Operating Cost' else 'Highest fill rate'
-            st.markdown(f'<div class="rec-label">{label}</div><div class="rec-name">{escape(row.Model)}</div><div class="rec-note">{note}</div>',unsafe_allow_html=True)
+            note='Lowest operating cost' if objective=='Minimize Total Operating Cost' else 'Most demand filled'
+            st.markdown(f'<div class="rec-label">{label}</div><div class="rec-name">{escape(model_name(row.Model))}</div><div class="rec-note">{note}</div>',unsafe_allow_html=True)
 
     # KPI deltas use the four-week baseline from the same applied simulation.
     reference=result.set_index('Model').loc[engine.BASELINE]
@@ -319,8 +324,8 @@ with results_column:
         return None if is_baseline else f'{compact(value, signed=True)} vs 4-wk avg'
     a.metric('Total Operating Cost',compact(row.Total_Simulated_Cost),
              money_delta(row.Total_Simulated_Cost-reference.Total_Simulated_Cost),delta_color='inverse',
-             help=f'Exact: ${row.Total_Simulated_Cost:,.2f} (holding cost + stockout penalty over 26 weeks)')
-    b.metric('Fill Rate',f'{row.Fill_Rate:.2%}',
+             help=f'Exact: ${row.Total_Simulated_Cost:,.2f} (holding cost + cost of unfilled units over 26 weeks)')
+    b.metric('Demand Filled',f'{row.Fill_Rate:.2%}',
              None if is_baseline else f'{100*(row.Fill_Rate-reference.Fill_Rate):+.2f} pp vs 4-wk avg',
              help=f'Exact: {row.Fill_Rate:.4%} of recorded demand filled')
     c.metric('Ending Inventory Value',compact(row.Final_Inventory_Value),
@@ -328,17 +333,17 @@ with results_column:
              help=f'Exact: ${row.Final_Inventory_Value:,.2f} of stock left at purchase cost; reported separately from operating cost')
 
     with st.container(key='comparison'):
-        st.header(objective, anchor=False)
+        st.header(objective_name(objective), anchor=False)
         st.markdown('#### Model comparison')
         graph, table_view = st.tabs(['Graph', 'Table'], key='model_views')
     with graph, st.container(key='graph_area'):
         render_model_chart(result, candidates.Model.tolist(), row.Model, objective, engine.BASELINE)
     with table_view:
-        table=result[['Model','Total_Simulated_Cost','Fill_Rate','Final_Inventory_Value','Pareto']].rename(columns={'Total_Simulated_Cost':'Total Operating Cost','Fill_Rate':'Fill Rate','Final_Inventory_Value':'Ending Inventory Value','Pareto':'Pareto efficient'})
+        table=result[['Model','Total_Simulated_Cost','Fill_Rate','Final_Inventory_Value','Pareto']].rename(columns={'Total_Simulated_Cost':'Total Operating Cost','Fill_Rate':'Demand Filled','Final_Inventory_Value':'Ending Inventory Value','Pareto':'Best trade-off'})
         # Default order: recommended model(s) first, then operating cost ascending. Headers re-sort in the browser.
         table=(table.assign(_rank=~table.Model.isin(candidates.Model))
                     .sort_values(['_rank','Total Operating Cost'],kind='stable').drop(columns='_rank'))
-        render_comparison(table, candidates.Model.tolist())
+        render_comparison(table.assign(Model=table.Model.map(model_name)), [model_name(m) for m in candidates.Model])
         st.download_button('Download comparison CSV',result.to_csv(index=False),'inventory_comparison.csv','text/csv',type='tertiary',icon=':material/download:')
 
     weekly, compare = st.tabs(['Replenishment plan', 'Compare plans A / B'], key='decision_views', on_change='rerun')
@@ -357,7 +362,7 @@ with results_column:
         else:
             sentence = order_summary(poisson, st.session_state.plan_week, POISSON)
     else:
-        sentence = order_summary(model_plans, st.session_state.plan_week, row.Model)
+        sentence = order_summary(model_plans, st.session_state.plan_week, model_name(row.Model))
     notice = '<span>Changes pending · Select Apply Changes to update the plan.</span>' if draft_parameters != applied['parameters'] else ''
     summary.markdown(f'<div class="plan-summary" role="status">{escape(sentence)}{notice}</div>',
                      unsafe_allow_html=True)
@@ -367,8 +372,8 @@ with results_column:
         st.write('The simulation replays 26 weeks of DataCo orders from April 3 to September 25, 2017. '
                  'It compares six forecasting models with a four-week moving average.')
         st.write('Each week, a linear program chooses how much to order within the purchasing budget. '
-                 'It uses each model’s past forecast errors to account for uncertainty and minimizes expected holding costs and stockout penalties.')
-        st.write('Fill rate measures the share of recorded units supplied. A Pareto candidate has no competitor that improves one objective without worsening the other.')
+                 'It uses each model’s past forecast errors to account for uncertainty and minimizes expected holding costs and the cost of unfilled units.')
+        st.write('Demand filled is the share of recorded units supplied. A best trade-off option has no competitor that is both cheaper and fills more demand.')
         st.caption('Selected model windows in weeks · '+', '.join(f'{m} ({engine.selected[m][0]})' for m in engine.MODELS)+'.')
         st.caption('The app uses fixed forecasts. Model selection may overlap the evaluation period, so these results describe historical performance.')
         st.markdown('[Source Colab notebook](https://colab.research.google.com/drive/11l4MoVEO3ISTK1oTFFPnQTCF_EtvD9HN)')
@@ -380,7 +385,7 @@ with results_column:
         st.markdown('**Inventory**  \nStarting stock is estimated from historical orders. Unused stock carries over each week without automatic write-offs.')
         st.markdown('**Purchasing**  \nThe model makes decisions one week at a time and allows fractional units. '
                     'It skips orders that would arrive after the simulation ends.')
-        st.markdown('**Operating cost**  \nThis includes holding costs and stockout penalties. '
+        st.markdown('**Operating cost**  \nThis includes holding costs and the cost of unfilled units. '
                     'Purchases use the weekly budget. Ending inventory is shown separately as an asset.')
 
     with st.container(key='links', horizontal=True, horizontal_alignment='center', gap='medium'):

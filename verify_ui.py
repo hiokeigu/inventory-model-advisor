@@ -1,5 +1,6 @@
 """Run with .venv/bin/python verify_ui.py from this folder."""
 from unittest.mock import patch
+from labels import objective_name
 from datetime import timedelta
 from streamlit.testing.v1 import AppTest
 from scipy.optimize import linprog
@@ -49,7 +50,7 @@ with patch('scipy.optimize.linprog', wraps=linprog) as optimizer:
     for objective in ['Maximize Fill Rate','Balanced (Pareto)','Minimize Total Operating Cost']:
         app.radio[0].set_value(objective).run()
         healthy()
-        assert app.main.header[0].value==objective
+        assert app.main.header[0].value==objective_name(objective)  # on-screen wording; stored value unchanged
         assert app.metric[3].value in summary() and app.metric[4].value in summary()
         assert optimizer.call_count==count
     app.button(key='apply_changes').click().run()

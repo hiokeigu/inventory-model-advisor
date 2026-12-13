@@ -18,7 +18,7 @@ def render_comparison(table, recommended):
                 display, sort_value = escape(str(value)), escape(str(value), quote=True)
             elif col in ('Total Operating Cost', 'Ending Inventory Value'):
                 display, sort_value = f'${value:,.2f}', str(float(value))
-            elif col == 'Fill Rate':
+            elif col == 'Demand Filled':
                 display, sort_value = f'{value:.2%}', str(float(value))
             else:
                 display, sort_value = ('Yes' if value else '—'), str(int(value))

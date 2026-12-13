@@ -8,6 +8,7 @@ import engine as e
 from plan_views import POISSON, SPEND, UNITS, comparison_summary, sku_changes, sku_details
 from scipy.optimize import linprog
 from streamlit.testing.v1 import AppTest
+from labels import model_name
 
 for lead,budget_fixed in [(1,None),(2,10000.),(3,None)]:
     for model in e.METHODS:
@@ -59,7 +60,8 @@ with patch('scipy.optimize.linprog',wraps=linprog) as lp, patch.object(st,'downl
         assert not app.exception and not app.error
         assert lp.call_count==count
         state=app.session_state.applied_simulation
-        plan=state['plans'].loc[lambda x:x.Model.eq(name)&x.Week.eq(app.selectbox(key='plan_week').value)]
+        stored=next(m for m in state['result'].Model if model_name(m)==name)  # dropdown shows business names
+        plan=state['plans'].loc[lambda x:x.Model.eq(stored)&x.Week.eq(app.selectbox(key='plan_week').value)]
         assert app.metric[3].value==f'{plan.Recommended_Order_Quantity.sum():,.2f}'
         assert app.metric[4].value==f'${plan.Estimated_Purchase_Cost.sum():,.2f}'
         assert len(app.dataframe[0].value)==len(plan)

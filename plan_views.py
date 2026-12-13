@@ -2,6 +2,7 @@
 
 import pandas as pd
 import streamlit as st
+from labels import model_name
 
 
 POISSON = 'Poisson Regression'
@@ -24,7 +25,7 @@ def comparison_summary(results, baseline):
     units_text = 'the same number of' if units == 0 else f'{abs(units):,.2f} {"fewer" if units < 0 else "more"}'
     rate_text = f'{rate:+.3f}' if rate else '0.000'
     return (f"Compared with the four-week average, Poisson’s simulated operating cost was {cost_text}. "
-            f"It left {units_text} units unfilled (fill-rate difference {rate_text} percentage points).")
+            f"It left {units_text} units unfilled (demand-filled difference {rate_text} percentage points).")
 
 
 def choose_week(weeks, orderable_weeks, key, label):
@@ -107,7 +108,7 @@ def product_table(frame, week, sources, key):
 
 
 def render_weekly_plan(plans, model, parameters):
-    st.caption(f'{model} · simulated decisions from the historical replay, not live purchase orders')
+    st.caption(f'{model_name(model)} · simulated decisions from the historical replay, not live purchase orders')
     selectable = plans.loc[plans.Order_Allowed, 'Week'].unique()
     pick, a, b = st.columns([1.1, 1, 1], vertical_alignment='bottom')
     with pick:
@@ -135,7 +136,7 @@ def settings(parameters):
     return {
         'Weekly purchasing budget': f'{budget:g}× reference cost' if fixed_budget is None else f'${fixed_budget:,.2f}/week',
         'Holding cost': f'{carry:.2%}/year' if fixed_holding is None else f'${fixed_holding:,.2f}/unit/week',
-        'Stockout penalty': f'{penalty:.2%} of gross profit' if fixed_penalty is None else f'${fixed_penalty:,.2f}/unit',
+        'Cost per unfilled unit': f'{penalty:.2%} of gross profit' if fixed_penalty is None else f'${fixed_penalty:,.2f}/unit',
         'Initial stock': f'{initial:g}× historical average',
         'Lead time': f'{lead} week' if lead == 1 else f'{lead} weeks',
     }
@@ -225,7 +226,7 @@ def render_plan_comparison(applied, draft_parameters):
     different = assumptions['Plan A'].ne(assumptions['Plan B'])
     if different.any():
         st.table(assumptions.loc[different])
-    if different[['Holding cost', 'Stockout penalty']].any():
+    if different[['Holding cost', 'Cost per unfilled unit']].any():
         st.caption('Each plan’s operating cost uses its own cost rates.')
 
     a, b = saved['metrics'], current_metric
@@ -233,7 +234,7 @@ def render_plan_comparison(applied, draft_parameters):
     st.markdown('**26-week performance**')
     compare_table([
         ('Simulated operating cost', a.Total_Simulated_Cost, b.Total_Simulated_Cost, 'money'),
-        ('Fill rate', a.Fill_Rate, b.Fill_Rate, 'rate'),
+        ('Demand filled', a.Fill_Rate, b.Fill_Rate, 'rate'),
         ('Unfilled units', a.Unmet_Demand_Units, b.Unmet_Demand_Units, 'units'),
         ('Purchase spend', full_a[SPEND].sum(), full_b[SPEND].sum(), 'money'),
         ('Ending inventory value', a.Final_Inventory_Value, b.Final_Inventory_Value, 'money'),
