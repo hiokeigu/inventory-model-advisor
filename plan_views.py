@@ -67,6 +67,7 @@ def sku_details(sku, week, sources):
             'Demand scenarios for the arrival week': (
                 f'{units("Arrival_Scenario_Min")} – {units("Arrival_Scenario_Max")}' if row.Order_Allowed else '—'),
             'Recommended order (units)': units(UNITS),
+            'Estimated purchase price per unit': f'${row.Unit_Purchase_Cost:,.2f}',
             'Estimated purchase spend': f'${row[SPEND]:,.2f}',
         }
         if not row.Order_Allowed or arrival not in product.index:
@@ -118,7 +119,9 @@ def render_weekly_plan(plans, model, parameters):
     budget = plan.Weekly_Purchasing_Budget.iloc[0]
     assert spend <= budget + 1e-5
     a.metric('Total Replenishment Units', f'{plan[UNITS].sum():,.0f}')
-    b.metric('Estimated Purchase Cost', f'${spend:,.2f}')
+    b.metric('Estimated Purchase Cost', f'${spend:,.2f}',
+             help='Purchase spend for this week sums order units × estimated purchase price across SKUs. '
+                  'Select a row for its unit price or open Assumptions for the calculation.')
     if not plan.Order_Allowed.any():
         st.info('An order placed this week would arrive after the replay ends.')
     st.caption(rf'Weekly budget \${budget:,.2f} · unspent \${max(0, budget - spend):,.2f} · units rounded to whole numbers · select a row for SKU details')

@@ -15,3 +15,4 @@ jobs:
       - run: python verify.py
       - run: python verify_ui.py
       - run: python verify_replenishment.py
+      - run: python verify_recommendations.py
