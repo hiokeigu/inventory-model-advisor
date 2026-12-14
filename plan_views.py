@@ -202,7 +202,15 @@ def compare_table(measures):
             'Plan B': f'{prefix}{b * factor:,.{decimals}f}{suffix}',
             'Change (B − A)': f'{sign}{prefix}{abs(change):,.{decimals}f}{" pp" if fmt == "rate" else ""}',
         })
-    st.table(pd.DataFrame(records).set_index('Measure'))
+    table = pd.DataFrame(records).set_index('Measure')
+
+    def shade(value):  # sign only: green for an increase, red for a decrease, unchanged stays plain
+        if value.startswith('+'):
+            return 'background-color:#e3eedd;color:#2f5a35'
+        if value.startswith('−'):
+            return 'background-color:#f7e1e0;color:#8a2f2f'
+        return ''
+    st.table(table.style.map(shade, subset=['Change (B − A)']))
 
 
 def render_plan_comparison(applied, draft_parameters):
