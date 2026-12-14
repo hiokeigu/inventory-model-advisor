@@ -77,6 +77,15 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .definition {font-size:.82rem;color:$muted;margin:0 0 .9rem}
 .definition b {color:$text;font-weight:600}
 .baseline-note {background:$highlight;border:1px solid rgba(98,140,100,.35);border-radius:10px;padding:.55rem .8rem;font-size:.86rem;color:$highlight_text;margin:.2rem 0 .4rem}
+.detail-table {width:100%;border-collapse:separate;border-spacing:0;border:1px solid rgba(41,60,48,.1);border-radius:.6rem;font-size:.9rem;margin:.3rem 0 .8rem}
+.detail-table th, .detail-table td {padding:.45rem .75rem;border-bottom:1px solid rgba(41,60,48,.08);text-align:left;font-weight:400}
+.detail-table tr:last-child th, .detail-table tr:last-child td {border-bottom:none}
+.detail-table thead th {color:$muted}
+.detail-table tbody th {color:$muted;width:55%}
+.detail-table td {color:$text;border-left:1px solid rgba(41,60,48,.08)}
+.detail-table tr.key-row th, .detail-table tr.key-row td {background:#eef3ea;color:$highlight_text;font-weight:600}
+.detail-table .tip {position:relative;display:inline-flex;align-items:center;justify-content:center;width:1.05rem;height:1.05rem;margin-left:.4rem;border:1px solid rgba(82,107,80,.5);border-radius:50%;font-size:.7rem;color:$primary;cursor:help;vertical-align:.1em}
+.detail-table .tip:hover::after, .detail-table .tip:focus::after {content:attr(data-tip);position:absolute;left:1.4rem;top:50%;transform:translateY(-50%);z-index:20;width:20rem;padding:.55rem .7rem;border-radius:.5rem;background:#293c30;color:#fff;font-size:.8rem;line-height:1.4;white-space:normal;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .app-name {font-size:.95rem;font-weight:600;color:$primary;letter-spacing:.01em;margin:0 0 -.35rem}
 .plan-summary {margin:.2rem 0 1rem;color:$text}
 .plan-summary .act-main {font-family:Georgia,serif;font-weight:700;font-size:clamp(1.5rem,2.3vw,1.9rem);line-height:1.25;color:$highlight_text}

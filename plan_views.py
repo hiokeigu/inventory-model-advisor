@@ -1,5 +1,6 @@
 """Weekly inventory decisions and comparisons between two Poisson replenishment plans."""
 
+from html import escape
 import pandas as pd
 import streamlit as st
 from labels import model_name
@@ -85,6 +86,31 @@ def sku_details(sku, week, sources):
     return pd.DataFrame(decision).fillna('—'), pd.DataFrame(outcome).fillna('—')
 
 
+DETAIL_NOTES = {
+    'Expected remaining stock at arrival (before this order)':
+        'Current available stock + incoming stock from previous orders - expected demand before arrival, '
+        'never below zero. The new order is not added yet.',
+    'Recorded order units':
+        'Units customers actually ordered for this SKU in the arrival week, from the DataCo order history. '
+        'It was not known when the order was placed; it is used to check the decision afterwards.',
+}
+
+
+def detail_table(frame):
+    """Row-label table like st.table, with a hover note on rows listed in DETAIL_NOTES."""
+    head = ''.join(f'<th>{escape(str(c))}</th>' for c in frame.columns)
+    body = []
+    for label, values in frame.iterrows():
+        note = DETAIL_NOTES.get(label)
+        tip = (f'<span class="tip" tabindex="0" data-tip="{escape(note)}" aria-label="{escape(note)}">?</span>'
+               if note else '')
+        cells = ''.join(f'<td>{escape(str(v))}</td>' for v in values)
+        row_class = ' class="key-row"' if label == 'Recommended order quantity' else ''
+        body.append(f'<tr{row_class}><th scope="row">{escape(str(label))}{tip}</th>{cells}</tr>')
+    st.markdown(f'<table class="detail-table"><thead><tr><th></th>{head}</tr></thead>'
+                f'<tbody>{"".join(body)}</tbody></table>', unsafe_allow_html=True)
+
+
 def product_table(frame, week, sources, key):
     """Keep SKU as the row identity even when the displayed table is sorted or filtered."""
     config = {
@@ -103,9 +129,9 @@ def product_table(frame, week, sources, key):
     item = frame.iloc[selected[0]]
     st.markdown(f'**SKU {item["SKU"]} · {item["Product name"]}** · decision on {week:%b %d, %Y}')
     decision, outcome = sku_details(item['SKU'], week, sources)
-    st.table(decision)
+    detail_table(decision)
     with st.expander('What happened in the arrival week?'):
-        st.table(outcome)
+        detail_table(outcome)
 
 
 def render_weekly_plan(plans, model, parameters):
