@@ -487,7 +487,7 @@ if update:
             st.session_state.pop('trial', None)
 
 OBJECTIVES=['Minimize Total Operating Cost','Maximize Fill Rate','Balanced (Pareto)']
-OBJECTIVE_SWITCH={'Minimize Total Operating Cost':'Lowest operating cost','Maximize Fill Rate':'Most demand filled','Balanced (Pareto)':'Best trade-off'}
+OBJECTIVE_SWITCH={'Minimize Total Operating Cost':'Minimize Operating Cost','Maximize Fill Rate':'Maximize Demand Filled','Balanced (Pareto)':'Balanced (best trade-off)'}
 results_column=st.container()
 
 with st.sidebar, st.container(key='business_inputs'):
