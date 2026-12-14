@@ -74,11 +74,14 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .st-key-business_inputs [data-testid="stSliderThumbValue"] {visibility:hidden}
 .st-key-business_inputs [data-testid="stSlider"]:is(:active,:focus-within) [data-testid="stSliderThumbValue"] {
   visibility:visible;background:$card;padding:0 .35rem;border-radius:4px;box-shadow:0 1px 4px #293c3020}
-.definition {font-size:.82rem;color:$muted;margin:-.6rem 0 .9rem .95rem}
+.definition {font-size:.82rem;color:$muted;margin:0 0 .9rem}
 .definition b {color:$text;font-weight:600}
 .baseline-note {background:$highlight;border:1px solid rgba(98,140,100,.35);border-radius:10px;padding:.55rem .8rem;font-size:.86rem;color:$highlight_text;margin:.2rem 0 .4rem}
-.plan-summary {border-left:3px solid $accent;padding:.1rem .9rem;margin-bottom:1rem;font-size:1.08rem;line-height:1.45;color:$text}
-.plan-summary span {display:block;color:$primary;font-size:.86rem;margin-top:.2rem}
+.plan-summary {margin:.2rem 0 1rem;color:$text}
+.plan-summary .act-main {font-family:Georgia,serif;font-size:clamp(1.5rem,2.3vw,1.9rem);line-height:1.25;color:$highlight_text}
+.plan-summary .act-sub {font-size:.9rem;color:$muted;margin-top:.3rem}
+.plan-summary .act-text {font-size:1.05rem;line-height:1.45}
+.plan-summary .pending {display:block;color:$primary;font-size:.86rem;font-weight:600;margin-top:.35rem}
 .st-key-business_objective [role="radiogroup"] {padding-top:.85rem;gap:.15rem;display:flex;flex-direction:column;align-items:stretch;width:100%}
 .st-key-business_objective, .st-key-business_objective > div, .st-key-business_objective [role="radiogroup"] {width:100%!important;max-width:none!important}
 .st-key-business_objective [role="radiogroup"] > div, .st-key-business_objective [role="radiogroup"] > div > label {width:100%!important;max-width:none!important}
@@ -413,17 +416,20 @@ def order_summary(plans, week, model):
     orders = plans.loc[plans.Week.eq(week)]
     date = week.strftime('%b %d, %Y')
     if not orders.Order_Allowed.any():
-        return f'For {date}, the simulation skips replenishment because delivery would fall after the final week.'
+        return f'<div class="act-text">For {escape(date)}, the simulation skips replenishment because delivery would fall after the final week.</div>'
     units = orders[UNITS].sum()
     if round(units) == 0:
-        return f'For {date}, the simulated {model} plan calls for no new orders.'
+        return f'<div class="act-text">For {escape(date)}, the simulated {escape(model)} plan calls for no new orders.</div>'
     spend = orders[SPEND].sum()
     budget = orders.Weekly_Purchasing_Budget.iloc[0]
     arrival = orders.Arrival_Week.iloc[0].strftime('%b %d')
     skus = int((orders[UNITS].round() > 0).sum())
-    share = f' ({spend / budget:.1%} of the weekly budget)' if budget > 0 else ''
-    return (f'Next step: order {units:,.0f} units across {skus} SKUs by {date} so they arrive on {arrival}, '
-            f'spending ${spend:,.2f}{share}. Simulated {model} plan from the 2017 replay, not a live purchase order.')
+    details = [f'{skus} SKUs', f'arrives {arrival}', f'${spend:,.2f}']
+    if budget > 0:
+        details.append(f'{spend / budget:.1%} of the weekly budget')
+    details.append(f'simulated {model} plan from the 2017 replay, not a live purchase order')
+    return (f'<div class="act-main">Order {units:,.0f} units by {escape(week.strftime("%b %d, %Y"))}</div>'
+            f'<div class="act-sub">{escape(" · ".join(details))}</div>')
 
 
 def comparison_sentence(saved, current, week):
@@ -528,9 +534,6 @@ with results_column:
         return ('-' if value<0 else '+' if signed else '')+text
 
     summary = st.empty()
-    st.markdown('<div class="definition"><b>Demand filled</b> (fill rate) = share of the units customers ordered that '
-                'could be shipped from stock. Units that could not be shipped count as lost sales.</div>',
-                unsafe_allow_html=True)
     # Header row: recommendation card plus three KPI cards.
     rec_col,a,b,c=st.columns([1.15,1,1,1],gap='small')
     with rec_col, st.container(key='rec_card'):
@@ -554,7 +557,8 @@ with results_column:
              help=f'Exact: ${row.Total_Simulated_Cost:,.2f} (holding cost + cost of unfilled units over 26 weeks)')
     b.metric('Demand Filled',f'{row.Fill_Rate:.2%}',
              None if is_baseline else f'{100*(row.Fill_Rate-reference.Fill_Rate):+.2f} pp vs 4-wk avg',
-             help=f'Exact: {row.Fill_Rate:.4%} of recorded demand filled')
+             help=f'Demand filled (fill rate): share of the units customers ordered that could be shipped from stock. '
+                  f'Units that could not be shipped count as lost sales. Exact: {row.Fill_Rate:.4%}')
     c.metric('Ending Inventory Value',compact(row.Final_Inventory_Value),
              money_delta(row.Final_Inventory_Value-reference.Final_Inventory_Value),delta_color='off',
              help=f'Exact: ${row.Final_Inventory_Value:,.2f} of stock left at purchase cost; reported separately from operating cost')
@@ -594,7 +598,7 @@ with results_column:
         saved = st.session_state.get('plan_a')
         if saved and saved['parameters'] != applied['parameters']:
             active_week = st.session_state.compare_week
-            sentence = comparison_sentence(saved['plans'], poisson, active_week)
+            sentence = f'<div class="act-text">{escape(comparison_sentence(saved["plans"], poisson, active_week))}</div>'
             brief = advice.comparison_brief(applied, saved, active_week, objective)
         else:
             sentence = order_summary(poisson, st.session_state.plan_week, POISSON)
@@ -615,8 +619,8 @@ with results_column:
         f'<div><span>{cap_label}</span><strong>${cap:,.2f}</strong></div>'
         f'<span class="budget-avg">{escape(budget_note)}</span></div>',
         unsafe_allow_html=True)
-    notice = '<span>Changes pending · Select Apply Changes to update the plan.</span>' if draft_parameters != applied['parameters'] else ''
-    summary.markdown(f'<div class="plan-summary" role="status">{escape(sentence)}{notice}</div>',
+    notice = '<span class="pending">Changes pending · Select Apply Changes to update the plan.</span>' if draft_parameters != applied['parameters'] else ''
+    summary.markdown(f'<div class="plan-summary" role="status">{sentence}{notice}</div>',
                      unsafe_allow_html=True)
     pending = draft_parameters != applied['parameters']
     trial = st.session_state.get('trial')
