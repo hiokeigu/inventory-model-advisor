@@ -628,7 +628,7 @@ with results_column:
     if brief:
         render_analysis(brief, pending, POISSON if compare.open else row.Model)
 
-    @st.dialog('Methodology')
+    @st.dialog('Methodology', width='medium')
     def methodology():
         st.write('Generate Analysis sends applied inputs and aggregate results to DeepSeek on request. '
                  'The app calculates the ranking and figures. AI interprets risk and picks a test from permitted inputs. Try Suggested Scenario runs one local simulation and keeps the original settings available to restore. '
@@ -643,7 +643,7 @@ with results_column:
         st.write('Demand filled is the share of recorded units supplied. A best trade-off option has no competitor that improves one measure without worsening the other.')
         st.caption('Selected model windows in weeks · '+', '.join(f'{m} ({engine.selected[m][0]})' for m in engine.MODELS)+'.')
         st.caption('The app uses fixed forecasts. Model selection may overlap the evaluation period, so these results describe historical performance.')
-        st.markdown('[Source Colab notebook](https://colab.research.google.com/drive/11l4MoVEO3ISTK1oTFFPnQTCF_EtvD9HN)')
+        st.markdown('[Source Colab notebook: inventory optimization](https://colab.research.google.com/drive/1UMvPMdPb4oBt1YX3SUD5DAVW93fVSm3Y)')
 
     @st.dialog('Assumptions', width='medium')
     def assumptions():
