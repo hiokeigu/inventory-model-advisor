@@ -115,7 +115,11 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
   .st-key-business_inputs [role="radiogroup"] > div {padding-block:.25rem}
 }
 
-.st-key-comparison h2 {font-size:clamp(1.5rem,2.2vw,2rem)!important;padding:.45rem 0 .6rem}
+.st-key-comparison h2, .st-key-step_two h2 {font-size:clamp(1.5rem,2.2vw,2rem)!important;padding:0 0 .6rem}
+.step-label {font-size:1.05rem;font-weight:600;color:$primary;margin:0 0 .2rem}
+.st-key-step_one {margin:1.2rem 0 -.2rem}
+.st-key-step_one .step-label {margin:0}
+.st-key-step_two {margin-top:1.8rem}
 .st-key-comparison {gap:0!important}
 .st-key-model_views [role="tablist"] {gap:1.25rem;justify-content:flex-end}
 .st-key-model_views [role="tab"] {min-width:3.2rem}
@@ -581,6 +585,8 @@ with results_column:
                     'The cards compare every model against it, so there is no difference to show here.</div>',
                     unsafe_allow_html=True)
 
+    with st.container(key='step_one'):
+        st.markdown('<div class="step-label">Step 1: Which model to use</div>', unsafe_allow_html=True)
     with st.container(key='comparison'):
         st.header(objective_name(objective), anchor=False)
         st.markdown('#### Model comparison')
@@ -595,6 +601,8 @@ with results_column:
         render_comparison(table.assign(Model=table.Model.map(model_name)), [model_name(m) for m in candidates.Model])
         st.download_button('Download comparison CSV',result.to_csv(index=False),'inventory_comparison.csv','text/csv',type='tertiary',icon=':material/download:')
 
+    with st.container(key='step_two'):
+        st.markdown('<div class="step-label">Step 2: What to order</div>', unsafe_allow_html=True)
     weekly, compare = st.tabs(['Replenishment plan', 'Compare plans A / B'], key='decision_views', on_change='rerun')
     with weekly:
         model_plans = applied['plans'].loc[applied['plans'].Model.eq(row.Model)]
