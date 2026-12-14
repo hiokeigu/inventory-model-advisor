@@ -59,7 +59,8 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .st-key-business_inputs .st-key-current_inventory [data-testid="stNumberInputContainer"] button {display:flex}
 .st-key-business_inputs .st-key-budget_multiplier input {text-align:center;font-weight:600}
 .st-key-business_inputs .st-key-apply_changes {margin-top:.6rem}
-.budget-context {font-size:.84rem;line-height:1.55;padding-bottom:.5rem;color:$highlight_text}
+.budget-context {font-size:.82rem;line-height:1.5;color:$highlight_text;background:rgba(255,255,255,.45);border:1px solid rgba(82,107,80,.18);border-radius:10px;padding:.5rem .7rem;margin:.15rem 0 .8rem}
+.budget-context .budget-avg {display:block;margin-top:.35rem;padding-top:.35rem;border-top:1px solid rgba(82,107,80,.15);font-size:.74rem;color:$primary;opacity:.85}
 .st-key-business_inputs .st-key-penalty_unit_tabs {margin-top:-.45rem}
 .budget-context div {display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
 .budget-context strong {font-variant-numeric:tabular-nums}
@@ -489,12 +490,7 @@ with st.sidebar, st.container(key='business_inputs'):
         budget_fixed=amount('Purchasing Budget ($/Week)', 'budget_fixed', 10000., 100.)
     budget_context=st.empty()
     ref_mean, ref_low, ref_high = reference_spend(ENGINE_REVISION)
-    if budget_mode=='Multiplier':
-        budget_note = (f'Avg. reference ≈ ${ref_mean/1e3:,.1f}K/wk (${ref_low/1e3:,.0f}K–${ref_high/1e3:,.0f}K) · '
-                       f'avg. budget ≈ ${budget*ref_mean/1e3:,.1f}K/wk')
-    else:
-        budget_note = f'For scale: the reference spend averages ${ref_mean/1e3:,.1f}K/wk'
-    st.markdown(f'<div class="unit-note">{escape(budget_note)}</div>', unsafe_allow_html=True)
+    budget_note = f'Replay avg. ${ref_mean/1e3:,.1f}K/wk · range ${ref_low/1e3:,.0f}K–${ref_high/1e3:,.0f}K'
     submitted=st.button('Apply Changes',type='primary',width='stretch',key='apply_changes')
     draft_parameters=(carry,penalty,initial,lead,budget,holding_fixed,penalty_fixed,budget_fixed)
 
@@ -616,7 +612,8 @@ with results_column:
     budget_context.markdown(
         f'<div class="budget-context">'
         f'<div><span>4-week reference · {active_week:%b %d}</span><strong>${ref:,.2f}</strong></div>'
-        f'<div><span>{cap_label}</span><strong>${cap:,.2f}</strong></div></div>',
+        f'<div><span>{cap_label}</span><strong>${cap:,.2f}</strong></div>'
+        f'<span class="budget-avg">{escape(budget_note)}</span></div>',
         unsafe_allow_html=True)
     notice = '<span>Changes pending · Select Apply Changes to update the plan.</span>' if draft_parameters != applied['parameters'] else ''
     summary.markdown(f'<div class="plan-summary" role="status">{escape(sentence)}{notice}</div>',
