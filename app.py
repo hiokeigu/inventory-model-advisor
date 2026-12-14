@@ -80,18 +80,9 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .plan-summary {margin:.2rem 0 1rem;color:$text}
 .plan-summary .act-main {font-family:Georgia,serif;font-weight:700;font-size:clamp(1.5rem,2.3vw,1.9rem);line-height:1.25;color:$highlight_text}
 .plan-summary .act-tag {margin-right:.35rem}
-.plan-summary .act-sub {font-size:.9rem;color:$muted;margin-top:.3rem}
+.plan-summary .act-sub {font-size:.98rem;line-height:1.5;color:$text;margin-top:.35rem}
 .plan-summary .act-text {font-size:1.05rem;line-height:1.45}
 .plan-summary .pending {display:block;color:$primary;font-size:.86rem;font-weight:600;margin-top:.35rem}
-.st-key-business_objective [role="radiogroup"] {padding-top:.85rem;gap:.15rem;display:flex;flex-direction:column;align-items:stretch;width:100%}
-.st-key-business_objective, .st-key-business_objective > div, .st-key-business_objective [role="radiogroup"] {width:100%!important;max-width:none!important}
-.st-key-business_objective [role="radiogroup"] > div, .st-key-business_objective [role="radiogroup"] > div > label {width:100%!important;max-width:none!important}
-.st-key-business_objective [role="radiogroup"] > div {padding:.4rem .6rem;border-radius:10px;margin:0;width:100%;box-sizing:border-box}
-.st-key-business_objective [role="radiogroup"] > div:has(input:checked) {background:rgba(98,140,100,.22)}
-.st-key-business_objective [role="radiogroup"] > div:hover {background:rgba(98,140,100,.12)}
-.st-key-business_objective [role="radiogroup"] label > div:first-child {background:transparent!important;border:1.5px solid rgba(98,140,100,.55)!important;box-shadow:none!important}
-.st-key-business_objective [role="radiogroup"] div:has(input:checked) label > div:first-child {border-color:$primary!important;background:radial-gradient(circle,$primary 0 3.5px,transparent 4px)!important}
-.st-key-business_objective [role="radiogroup"] label > div:first-child > div {display:none}
 .st-key-business_inputs [data-testid="stNumberInputContainer"] *, .st-key-lead_time_weekly * {background-color:transparent!important}
 .st-key-business_inputs [data-testid="stNumberInputContainer"], .st-key-lead_time_weekly [data-baseweb="select"] {
   background:rgba(255,255,255,.72)!important;border:1px solid rgba(98,140,100,.26)!important;border-radius:11px!important;box-shadow:none}
@@ -115,11 +106,22 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
   .st-key-business_inputs [role="radiogroup"] > div {padding-block:.25rem}
 }
 
-.st-key-comparison h2, .st-key-step_two h2 {font-size:clamp(1.5rem,2.2vw,2rem)!important;padding:0 0 .6rem}
-.step-label {font-size:1.05rem;font-weight:600;color:$primary;margin:0 0 .2rem}
-.st-key-step_one {margin:1.2rem 0 -.2rem}
-.st-key-step_one .step-label {margin:0}
-.st-key-step_two {margin-top:1.8rem}
+.st-key-comparison h2 {font-size:clamp(1.5rem,2.2vw,2rem)!important;padding:0 0 .6rem}
+.sec-head {display:flex;align-items:baseline;gap:.6rem;margin:1.4rem 0 .6rem}
+.sec-head.sec-two {margin-top:2.4rem}
+.sec-num {font-family:Georgia,serif;font-size:1.3rem;line-height:1;color:#a9bda1}
+.sec-title {font-size:1.3rem;font-weight:600;color:$highlight_text;letter-spacing:-.01em}
+.st-key-business_objective [role="radiogroup"] {display:inline-flex!important;flex-direction:row!important;gap:2px!important;background:#fff;border:1px solid rgba(82,107,80,.18);border-radius:10px;padding:3px;width:auto!important}
+.st-key-business_objective [role="radiogroup"] > div {margin:0!important;padding:.28rem .85rem;border-radius:8px;cursor:pointer}
+.st-key-business_objective [role="radiogroup"] > div[data-selected="true"] {background:#dfe9d9}
+.st-key-business_objective [role="radiogroup"] > div:not([data-selected="true"]):hover {background:#f3f7f1}
+.st-key-business_objective [data-testid="stRadioOption"] > div > div:first-child {display:none!important}
+.st-key-business_objective [data-testid="stRadioOption"] {padding:0!important;margin:0!important}
+@media (min-width:900px) {
+  .st-key-comparison {position:relative}
+  .st-key-comparison > .st-key-business_objective {position:absolute;top:-.15rem;left:0;z-index:2;width:auto!important}
+}
+.st-key-business_objective [role="radiogroup"] p {font-size:.88rem;color:$highlight_text}
 .st-key-comparison {gap:0!important}
 .st-key-model_views [role="tablist"] {gap:1.25rem;justify-content:flex-end}
 .st-key-model_views [role="tab"] {min-width:3.2rem}
@@ -300,7 +302,7 @@ def run_trial(change, model, view):
         st.error('The scenario could not be simulated. Your inputs and saved plan are unchanged.')
         return
     trial = dict(before=current, model=model, change=change, view=view,
-                 objective=st.session_state.business_objective)
+                 objective=st.session_state.get('business_objective','Minimize Total Operating Cost'))
     after = dict(result=result, plans=plans, parameters=params, revision=ENGINE_REVISION)
     st.session_state.scenario_update = (after, change, trial)
     st.rerun()
@@ -442,10 +444,11 @@ def order_summary(plans, week, model):
     budget = orders.Weekly_Purchasing_Budget.iloc[0]
     arrival = orders.Arrival_Week.iloc[0].strftime('%b %d')
     skus = int((orders[UNITS].round() > 0).sum())
-    cost = f'${spend:,.2f}' + (f' ({spend / budget:.0%} of budget)' if budget > 0 else '')
-    details = [f'{skus} SKUs', f'arrives {arrival}', cost, 'simulated 2017 plan']
+    share = f' ({spend / budget:.1%} of the weekly budget)' if budget > 0 else ''
+    sub = (f'Across {skus} SKUs, arriving on {arrival} and spending ${spend:,.2f}{share}. '
+           f'Simulated {model} plan from the 2017 replay, not a live purchase order.')
     return (f'<div class="act-main"><span class="act-tag">Next step:</span>Order {units:,.0f} units by {escape(week.strftime("%b %d, %Y"))}</div>'
-            f'<div class="act-sub">{escape(" · ".join(details))}</div>')
+            f'<div class="act-sub">{escape(sub)}</div>')
 
 
 def comparison_sentence(saved, current, week):
@@ -472,13 +475,14 @@ if update:
         else:
             st.session_state.pop('trial', None)
 
+OBJECTIVES=['Minimize Total Operating Cost','Maximize Fill Rate','Balanced (Pareto)']
+OBJECTIVE_SWITCH={'Minimize Total Operating Cost':'Lowest operating cost','Maximize Fill Rate':'Most demand filled','Balanced (Pareto)':'Best trade-off'}
 results_column=st.container()
 
 with st.sidebar, st.container(key='business_inputs'):
     st.title('Inventory Model Advisor', anchor=False)
-    st.markdown('### Business Objective')
-    objective=st.radio('Business Objective',['Minimize Total Operating Cost','Maximize Fill Rate','Balanced (Pareto)'],format_func=objective_name,label_visibility='collapsed',key='business_objective')
     st.markdown('### Business Inputs')
+    objective=st.session_state.get('business_objective','Minimize Total Operating Cost')
     holding_mode=field('Holding Cost','What it costs to keep unsold stock: storage, insurance and money tied up. % / yr: annual share of each item’s purchase cost, charged weekly (÷ 52). $ / wk: one weekly charge per unit for all items.',
                        ['% / Year','$/Unit/Week'],'holding_unit_tabs')
     carry=.15
@@ -585,11 +589,11 @@ with results_column:
                     'The cards compare every model against it, so there is no difference to show here.</div>',
                     unsafe_allow_html=True)
 
-    with st.container(key='step_one'):
-        st.markdown('<div class="step-label">Step 1: Which model to use</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sec-head"><span class="sec-title">Model Comparison</span></div>',
+                unsafe_allow_html=True)
     with st.container(key='comparison'):
-        st.header(objective_name(objective), anchor=False)
-        st.markdown('#### Model comparison')
+        st.radio('Business Objective', OBJECTIVES, index=OBJECTIVES.index(objective), format_func=OBJECTIVE_SWITCH.get,
+                 horizontal=True, label_visibility='collapsed', key='business_objective')
         graph, table_view = st.tabs(['Graph', 'Table'], key='model_views')
     with graph, st.container(key='graph_area'):
         render_model_chart(result, candidates.Model.tolist(), row.Model, objective, engine.BASELINE)
@@ -601,9 +605,9 @@ with results_column:
         render_comparison(table.assign(Model=table.Model.map(model_name)), [model_name(m) for m in candidates.Model])
         st.download_button('Download comparison CSV',result.to_csv(index=False),'inventory_comparison.csv','text/csv',type='tertiary',icon=':material/download:')
 
-    with st.container(key='step_two'):
-        st.markdown('<div class="step-label">Step 2: What to order</div>', unsafe_allow_html=True)
-    weekly, compare = st.tabs(['Replenishment plan', 'Compare plans A / B'], key='decision_views', on_change='rerun')
+    st.markdown('<div class="sec-head sec-two"><span class="sec-title">Replenishment Plan</span></div>',
+                unsafe_allow_html=True)
+    weekly, compare = st.tabs(['Order quantities', 'Compare plans A / B'], key='decision_views', on_change='rerun')
     with weekly:
         model_plans = applied['plans'].loc[applied['plans'].Model.eq(row.Model)]
         render_weekly_plan(model_plans, row.Model, applied['parameters'])

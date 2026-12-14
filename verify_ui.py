@@ -26,7 +26,7 @@ with patch('scipy.optimize.linprog', wraps=linprog) as optimizer:
         return next(item.value for item in app.markdown if 'class="plan-summary"' in item.value)
     original = summary()
     assert app.metric[3].value in original and app.metric[4].value in original
-    assert 'of budget' in original and 'simulated' in original
+    assert 'Poisson Regression' in original and 'weekly budget' in original
     assert [slider.key for slider in app.slider]==['budget_multiplier_slider']
     for key, draft in [('holding_percent', 35.), ('penalty_percent', 100.),
                        ('current_inventory', 1.5), ('budget_multiplier', .75)]:
@@ -50,7 +50,8 @@ with patch('scipy.optimize.linprog', wraps=linprog) as optimizer:
     for objective in ['Maximize Fill Rate','Balanced (Pareto)','Minimize Total Operating Cost']:
         app.radio[0].set_value(objective).run()
         healthy()
-        assert app.main.header[0].value==objective_name(objective)  # on-screen wording; stored value unchanged
+        assert app.radio(key='business_objective').value==objective  # stored value unchanged
+        assert any('Model Comparison' in m.value for m in app.main.markdown)
         assert app.metric[3].value in summary() and app.metric[4].value in summary()
         assert optimizer.call_count==count
     app.button(key='apply_changes').click().run()
