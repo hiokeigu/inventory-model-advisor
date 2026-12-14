@@ -26,7 +26,7 @@ with patch('scipy.optimize.linprog', wraps=linprog) as optimizer:
         return next(item.value for item in app.markdown if 'class="plan-summary"' in item.value)
     original = summary()
     assert app.metric[3].value in original and app.metric[4].value in original
-    assert 'Poisson Regression' in original and 'weekly budget' in original
+    assert 'of budget' in original and 'simulated' in original
     assert [slider.key for slider in app.slider]==['budget_multiplier_slider']
     for key, draft in [('holding_percent', 35.), ('penalty_percent', 100.),
                        ('current_inventory', 1.5), ('budget_multiplier', .75)]:

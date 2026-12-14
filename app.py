@@ -79,8 +79,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .baseline-note {background:$highlight;border:1px solid rgba(98,140,100,.35);border-radius:10px;padding:.55rem .8rem;font-size:.86rem;color:$highlight_text;margin:.2rem 0 .4rem}
 .plan-summary {margin:.2rem 0 1rem;color:$text}
 .plan-summary .act-main {font-family:Georgia,serif;font-size:clamp(1.5rem,2.3vw,1.9rem);line-height:1.25;color:$highlight_text}
-.plan-summary .act-tag {font-family:var(--font, sans-serif);font-size:.82rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:$primary;margin-right:.7rem;vertical-align:.25em}
-.plan-summary .act-tag::after {content:':'}
+.plan-summary .act-tag {color:$primary;margin-right:.35rem}
 .plan-summary .act-sub {font-size:.9rem;color:$muted;margin-top:.3rem}
 .plan-summary .act-text {font-size:1.05rem;line-height:1.45}
 .plan-summary .pending {display:block;color:$primary;font-size:.86rem;font-weight:600;margin-top:.35rem}
@@ -426,11 +425,9 @@ def order_summary(plans, week, model):
     budget = orders.Weekly_Purchasing_Budget.iloc[0]
     arrival = orders.Arrival_Week.iloc[0].strftime('%b %d')
     skus = int((orders[UNITS].round() > 0).sum())
-    details = [f'{skus} SKUs', f'arrives {arrival}', f'${spend:,.2f}']
-    if budget > 0:
-        details.append(f'{spend / budget:.1%} of the weekly budget')
-    details.append(f'simulated {model} plan from the 2017 replay, not a live purchase order')
-    return (f'<div class="act-main"><span class="act-tag">Next step</span>Order {units:,.0f} units by {escape(week.strftime("%b %d, %Y"))}</div>'
+    cost = f'${spend:,.2f}' + (f' ({spend / budget:.0%} of budget)' if budget > 0 else '')
+    details = [f'{skus} SKUs', f'arrives {arrival}', cost, 'simulated 2017 plan']
+    return (f'<div class="act-main"><span class="act-tag">Next step:</span>Order {units:,.0f} units by {escape(week.strftime("%b %d, %Y"))}</div>'
             f'<div class="act-sub">{escape(" · ".join(details))}</div>')
 
 
