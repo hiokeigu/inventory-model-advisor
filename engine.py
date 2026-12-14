@@ -139,10 +139,10 @@ def residual_quantiles(F, t, lead, n_scen):
     return np.quantile(z, levels)
 def whole_units_within_budget(q, unit_cost, budget):
     """Round each LP order up to a whole unit; if that breaks the budget, keep the largest fractions rounded up while they fit."""
-    up=np.ceil(q-1e-9)
+    up=np.maximum(np.ceil(q-1e-9),0)+0.  # +0. turns -0.0 into 0.0
     if up@unit_cost<=budget+1e-6:
         return up
-    down=np.floor(q+1e-9); left=budget-down@unit_cost
+    down=np.maximum(np.floor(q+1e-9),0)+0.; left=budget-down@unit_cost
     for i in np.argsort(-(q-down)):
         if q[i]-down[i]>1e-9 and unit_cost[i]<=left+1e-9:
             down[i]+=1; left-=unit_cost[i]
