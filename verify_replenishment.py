@@ -100,9 +100,9 @@ with patch('scipy.optimize.linprog',wraps=linprog) as lp, patch.object(st,'downl
     assert actual.loc['Recorded order units','Poisson']==f'{raw.actual_order_qty:,.0f}'
     assert actual.loc['Simulated fulfilled units','Poisson']==f'{example.Simulated_Fulfilled_Units_Later:,.0f}'
     assert actual.loc['Simulated unfilled units','Poisson']==f'{example.Simulated_Unmet_Units_Later:,.0f}'
-    assert decision.loc['Recommended Order Quantity','Poisson']==f'{example[UNITS]:,.0f}'
-    assert decision.loc['Estimated Unit Cost','Poisson']==f'${example.Unit_Purchase_Cost:,.2f}'
-    assert decision.loc['Estimated Purchase Cost','Poisson']==f'${example[UNITS]*example.Unit_Purchase_Cost:,.2f}'
+    assert decision.loc['Recommended order quantity','Poisson']==f'{example[UNITS]:,.0f}'
+    assert decision.loc['Estimated unit cost','Poisson']==f'${example.Unit_Purchase_Cost:,.2f}'
+    assert decision.loc['Estimated purchase cost','Poisson']==f'${example[UNITS]*example.Unit_Purchase_Cost:,.2f}'
     missing=pairs.loc[pairs.Recorded_Order_Units_Later.isna()].iloc[0]
     assert 'No recorded quantity' in sku_details(missing.SKU,missing.Week,{'Poisson':a})[1].iloc[0,0]
     assert 'outside the replay' in sku_details(example.SKU,e.END,{'Poisson':a})[1].iloc[0,0]
