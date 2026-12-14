@@ -107,8 +107,8 @@ def detail_table(frame):
         cells = ''.join(f'<td>{escape(str(v))}</td>' for v in values)
         row_class = ' class="key-row"' if label == 'Recommended order quantity' else ''
         body.append(f'<tr{row_class}><th scope="row">{escape(str(label))}{tip}</th>{cells}</tr>')
-    st.markdown(f'<table class="detail-table"><thead><tr><th></th>{head}</tr></thead>'
-                f'<tbody>{"".join(body)}</tbody></table>', unsafe_allow_html=True)
+    header = f'<thead><tr><th></th>{head}</tr></thead>' if len(frame.columns) > 1 else ''  # one plan: no column label
+    st.markdown(f'<table class="detail-table">{header}<tbody>{"".join(body)}</tbody></table>', unsafe_allow_html=True)
 
 
 def product_table(frame, week, sources, key):
