@@ -77,6 +77,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .definition {font-size:.82rem;color:$muted;margin:0 0 .9rem}
 .definition b {color:$text;font-weight:600}
 .baseline-note {background:$highlight;border:1px solid rgba(98,140,100,.35);border-radius:10px;padding:.55rem .8rem;font-size:.86rem;color:$highlight_text;margin:.2rem 0 .4rem}
+.app-name {font-size:.95rem;font-weight:600;color:$primary;letter-spacing:.01em;margin:0 0 -.35rem}
 .plan-summary {margin:.2rem 0 1rem;color:$text}
 .plan-summary .act-main {font-family:Georgia,serif;font-weight:700;font-size:clamp(1.5rem,2.3vw,1.9rem);line-height:1.25;color:$highlight_text}
 .plan-summary .act-tag {margin-right:.35rem}
@@ -481,8 +482,7 @@ OBJECTIVE_SWITCH={'Minimize Total Operating Cost':'Lowest operating cost','Maxim
 results_column=st.container()
 
 with st.sidebar, st.container(key='business_inputs'):
-    st.title('Inventory Model Advisor', anchor=False)
-    st.markdown('### Business Inputs')
+    st.title('Business Inputs', anchor=False)
     objective=st.session_state.get('business_objective','Minimize Total Operating Cost')
     holding_mode=field('Holding Cost','What it costs to keep unsold stock: storage, insurance and money tied up. % / yr: annual share of each item’s purchase cost, charged weekly (÷ 52). $ / wk: one weekly charge per unit for all items.',
                        ['% / Year','$/Unit/Week'],'holding_unit_tabs')
@@ -554,6 +554,7 @@ with results_column:
         text=f'${size/1e6:.2f}M' if size>=1e6 else f'${size/1e3:.1f}K' if size>=1e3 else f'${size:,.0f}'
         return ('-' if value<0 else '+' if signed else '')+text
 
+    st.markdown('<div class="app-name">Inventory Model Advisor</div>', unsafe_allow_html=True)
     summary = st.empty()
     # Header row: recommendation card plus three KPI cards.
     rec_col,a,b,c=st.columns([1.15,1,1,1],gap='small')
