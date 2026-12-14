@@ -79,7 +79,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .baseline-note {background:$highlight;border:1px solid rgba(98,140,100,.35);border-radius:10px;padding:.55rem .8rem;font-size:.86rem;color:$highlight_text;margin:.2rem 0 .4rem}
 .plan-summary {margin:.2rem 0 1rem;color:$text}
 .plan-summary .act-main {font-family:Georgia,serif;font-weight:700;font-size:clamp(1.5rem,2.3vw,1.9rem);line-height:1.25;color:$highlight_text}
-.plan-summary .act-tag {color:$primary;margin-right:.35rem}
+.plan-summary .act-tag {margin-right:.35rem}
 .plan-summary .act-sub {font-size:.9rem;color:$muted;margin-top:.3rem}
 .plan-summary .act-text {font-size:1.05rem;line-height:1.45}
 .plan-summary .pending {display:block;color:$primary;font-size:.86rem;font-weight:600;margin-top:.35rem}
