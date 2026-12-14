@@ -97,12 +97,12 @@ with patch('scipy.optimize.linprog',wraps=linprog) as lp, patch.object(st,'downl
     example=pairs.loc[pairs.Recorded_Order_Units_Later.notna() & pairs.Recorded_Order_Units.ne(pairs.Recorded_Order_Units_Later)].iloc[0]
     decision,actual=sku_details(example.SKU,example.Week,{'Poisson':a})
     raw=e.raw.loc[e.raw.product_id.eq(example.SKU)&e.raw.forecast_week.eq(example.Arrival_Week)].iloc[0]
-    assert actual.loc['Recorded order units','Poisson']==f'{raw.actual_order_qty:,.0f}'
-    assert actual.loc['Simulated fulfilled units','Poisson']==f'{example.Simulated_Fulfilled_Units_Later:,.0f}'
-    assert actual.loc['Simulated unfilled units','Poisson']==f'{example.Simulated_Unmet_Units_Later:,.0f}'
-    assert decision.loc['Recommended order (units)','Poisson']==f'{example[UNITS]:,.0f}'
-    assert decision.loc['Estimated purchase price per unit','Poisson']==f'${example.Unit_Purchase_Cost:,.2f}'
-    assert decision.loc['Estimated purchase spend','Poisson']==f'${example[UNITS]*example.Unit_Purchase_Cost:,.2f}'
+    assert actual.loc['Result: customer orders in the arrival week','Poisson']==f'{raw.actual_order_qty:,.0f}'
+    assert actual.loc['Result: shipped from stock (simulated)','Poisson']==f'{example.Simulated_Fulfilled_Units_Later:,.0f}'
+    assert actual.loc['Result: not shipped, lost sales (simulated)','Poisson']==f'{example.Simulated_Unmet_Units_Later:,.0f}'
+    assert decision.loc['Order quantity','Poisson']==f'{example[UNITS]:,.0f}'
+    assert decision.loc['Purchase price per unit (estimated)','Poisson']==f'${example.Unit_Purchase_Cost:,.2f}'
+    assert decision.loc['Purchase cost (estimated)','Poisson']==f'${example[UNITS]*example.Unit_Purchase_Cost:,.2f}'
     missing=pairs.loc[pairs.Recorded_Order_Units_Later.isna()].iloc[0]
     assert 'No recorded quantity' in sku_details(missing.SKU,missing.Week,{'Poisson':a})[1].iloc[0,0]
     assert 'outside the replay' in sku_details(example.SKU,e.END,{'Poisson':a})[1].iloc[0,0]

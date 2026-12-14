@@ -111,9 +111,11 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .sec-head.sec-two {margin-top:2.4rem}
 .sec-num {font-family:Georgia,serif;font-size:1.3rem;line-height:1;color:#a9bda1}
 .sec-title {font-size:1.3rem;font-weight:600;color:$highlight_text;letter-spacing:-.01em}
-.st-key-business_objective [role="radiogroup"] {display:inline-flex!important;flex-direction:row!important;gap:2px!important;background:#fff;border:1px solid rgba(82,107,80,.18);border-radius:10px;padding:3px;width:auto!important}
-.st-key-business_objective [role="radiogroup"] > div {margin:0!important;padding:.28rem .85rem;border-radius:8px;cursor:pointer}
-.st-key-business_objective [role="radiogroup"] > div[data-selected="true"] {background:#dfe9d9}
+.st-key-business_objective [role="radiogroup"] {display:inline-flex!important;flex-direction:row!important;gap:2px!important;background:#fff;border:1px solid rgba(82,107,80,.3);border-radius:9px;padding:0;overflow:hidden;width:auto!important}
+.st-key-business_objective [role="radiogroup"] > div {margin:0!important;padding:.38rem .95rem;border-radius:0;cursor:pointer}
+.st-key-business_objective [role="radiogroup"] > div + div {border-left:1px solid rgba(82,107,80,.3)}
+.st-key-business_objective [role="radiogroup"] > div[data-selected="true"] {background:$primary}
+.st-key-business_objective [role="radiogroup"] > div[data-selected="true"] p {color:#fff!important}
 .st-key-business_objective [role="radiogroup"] > div:not([data-selected="true"]):hover {background:#f3f7f1}
 .st-key-business_objective [data-testid="stRadioOption"] > div > div:first-child {display:none!important}
 .st-key-business_objective [data-testid="stRadioOption"] {padding:0!important;margin:0!important}

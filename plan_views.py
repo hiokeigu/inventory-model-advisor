@@ -48,8 +48,8 @@ def sku_details(sku, week, sources):
     for label, plans in sources.items():
         product = plans.loc[plans.SKU.eq(sku)].set_index('Week')
         if week not in product.index:
-            decision[label] = {'Order week': 'SKU not eligible'}
-            outcome[label] = {'Coverage': 'SKU not eligible'}
+            decision[label] = {'Order quantity': 'SKU not eligible'}
+            outcome[label] = {'Result in the arrival week': 'SKU not eligible'}
             continue
         row = product.loc[week]
         arrival = row.Arrival_Week
@@ -59,28 +59,27 @@ def sku_details(sku, week, sources):
             return '—' if pd.isna(value) else f'{value:,.0f}'
 
         decision[label] = {
-            'Arrival week': arrival.strftime('%b %d, %Y'),
-            'Stock after scheduled receipts': units('Starting_Inventory'),
-            'Previously ordered units due by arrival': units('Scheduled_Inbound_Units'),
-            'Expected use before arrival': units('Forecast_Use_Before_Arrival'),
-            'Projected stock before the new order arrives': units('Projected_Stock_Before_New_Order'),
-            'Demand scenarios for the arrival week': (
+            'Order arrives on': arrival.strftime('%b %d, %Y'),
+            'Stock on hand now': units('Starting_Inventory'),
+            'Already on order, arriving before then': units('Scheduled_Inbound_Units'),
+            'Expected sales before the order arrives': units('Forecast_Use_Before_Arrival'),
+            'Expected stock left when it arrives': units('Projected_Stock_Before_New_Order'),
+            'Likely demand in the arrival week (low – high)': (
                 f'{units("Arrival_Scenario_Min")} – {units("Arrival_Scenario_Max")}' if row.Order_Allowed else '—'),
-            'Recommended order (units)': units(UNITS),
-            'Estimated purchase price per unit': f'${row.Unit_Purchase_Cost:,.2f}',
-            'Estimated purchase spend': f'${row[SPEND]:,.2f}',
+            'Order quantity': units(UNITS),
+            'Purchase price per unit (estimated)': f'${row.Unit_Purchase_Cost:,.2f}',
+            'Purchase cost (estimated)': f'${row[SPEND]:,.2f}',
         }
         if not row.Order_Allowed or arrival not in product.index:
-            outcome[label] = {'Coverage': 'Arrival outside the replay'}
+            outcome[label] = {'Result in the arrival week': 'Arrival outside the replay'}
         elif pd.isna(product.loc[arrival, 'Recorded_Order_Units']):
-            outcome[label] = {'Coverage': 'No recorded quantity for this SKU-week'}
+            outcome[label] = {'Result in the arrival week': 'No recorded quantity for this SKU-week'}
         else:
             later = product.loc[arrival]
             outcome[label] = {
-                'Arrival week': arrival.strftime('%b %d, %Y'),
-                'Recorded order units': f'{later.Recorded_Order_Units:,.0f}',
-                'Simulated fulfilled units': f'{later.Simulated_Fulfilled_Units:,.0f}',
-                'Simulated unfilled units': f'{later.Simulated_Unmet_Units:,.0f}',
+                'Result: customer orders in the arrival week': f'{later.Recorded_Order_Units:,.0f}',
+                'Result: shipped from stock (simulated)': f'{later.Simulated_Fulfilled_Units:,.0f}',
+                'Result: not shipped, lost sales (simulated)': f'{later.Simulated_Unmet_Units:,.0f}',
             }
     return pd.DataFrame(decision).fillna('—'), pd.DataFrame(outcome).fillna('—')
 
@@ -101,11 +100,9 @@ def product_table(frame, week, sources, key):
     if not selected or selected[0] >= len(frame):
         return
     item = frame.iloc[selected[0]]
-    st.markdown(f'**SKU {item["SKU"]} · {item["Product name"]}** · decision on {week:%b %d, %Y}')
+    st.markdown(f'**SKU {item["SKU"]} · {item["Product name"]}** · ordered {week:%b %d, %Y}')
     decision, outcome = sku_details(item['SKU'], week, sources)
-    st.table(decision)
-    with st.expander('What happened in the arrival week?'):
-        st.table(outcome)
+    st.table(pd.concat([decision, outcome]))
 
 
 def render_weekly_plan(plans, model, parameters):
