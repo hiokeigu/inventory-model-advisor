@@ -12,7 +12,7 @@ from labels import model_name, objective_name
 from plan_views import POISSON, SPEND, UNITS, settings
 
 MODEL = 'deepseek-v4-pro'
-EFFORT = 'high'
+REQUEST_TIMEOUT = 8
 COST = 'Minimize Total Operating Cost'
 SERVICE = 'Maximize Fill Rate'
 BALANCED = 'Balanced (Pareto)'
@@ -36,7 +36,10 @@ def _metrics(row):
 
 def _plan(row, orders, parameters, week):
     selected = orders.loc[orders.Week.eq(week)]
+    weekly = orders.loc[orders.Order_Allowed].groupby('Week')
+    remaining = weekly.Weekly_Purchasing_Budget.first() - weekly[SPEND].sum()
     return dict(inputs=settings(parameters),
+                budget_usage=dict(order_weeks=len(remaining), at_cap=int((remaining < .005).sum())),
                 full_period=dict(**_metrics(row), purchase_spend=round(float(orders[SPEND].sum()), 2)),
                 selected_week=dict(order_allowed=bool(selected.Order_Allowed.any()),
                                    budget=round(float(selected.Weekly_Purchasing_Budget.iloc[0]), 2),
@@ -181,7 +184,108 @@ def comparison_brief(applied, saved, week, objective):
 
 
 def fingerprint(brief):
-    return sha256(json.dumps([MODEL, EFFORT, INSTRUCTIONS, brief], sort_keys=True, allow_nan=False).encode()).hexdigest()
+    return sha256(json.dumps(request_body(brief), sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+def decision_guidance(brief):
+    """Give a conditional decision, with figures derived only from the replay."""
+    comparing = brief['view'] == 'comparison'
+    plans = brief['plans'] if comparing else {**brief['plans'], **brief['comparison_model']}
+    (left, a), (right, b) = [(name, p['full_period']) for name, p in plans.items()]
+    if not brief['same_cost_rates']:
+        return 'Reprice both plans at the same rates before comparing operating costs. Compare service separately.'
+    if brief['decision'] == 'Tie':
+        return 'Use purchase spend and ending stock to break the tie if cash is limited.'
+    cheap, costly = sorted([(left, a), (right, b)], key=lambda item: item[1]['operating_cost'])
+    low, high = cheap[1], costly[1]
+    if high['demand_filled_pct'] > low['demand_filled_pct'] and high['operating_cost'] > low['operating_cost']:
+        if brief['objective'] == objective_name(SERVICE):
+            return (f"Use {costly[0]} for maximum service. If {low['demand_filled_pct']:.3f}% is enough, "
+                    f"{cheap[0]} costs less over the same period.")
+        return (f"Use {cheap[0]} if {low['demand_filled_pct']:.3f}% demand filled meets your service target. "
+                f"For a higher target, {costly[0]} reached {high['demand_filled_pct']:.3f}% at a higher cost.")
+    winner = brief['decision'] if comparing else left
+    other = right if winner == left else left
+    preferred, alternative = plans[winner]['full_period'], plans[other]['full_period']
+    if preferred['purchase_spend'] > alternative['purchase_spend']:
+        return (f'Use {winner} if you can fund the additional orders. If cash is tight, '
+                'compare the service loss with the cash released by a lower cap.')
+    return (f'Use {winner} as the starting point. Check whether its cost and service still hold '
+            'when the replenishment constraints change.')
+
+
+def budget_evidence(brief):
+    parts = []
+    for name, plan in brief['plans'].items():
+        usage = plan['budget_usage']
+        parts.append(f"{name} used the full budget in {usage['at_cap']} of {usage['order_weeks']} ordering weeks.")
+    return ' '.join(parts)
+
+
+def trial_criterion(brief, code):
+    """The test must stand on observed cash, cost and service, without invented thresholds."""
+    service = brief['objective'] == objective_name(SERVICE)
+    metrics = trial_plan(brief)['full_period']
+    if code == 'middle_budget':
+        test = 'Compare the midpoint with the previous B. Weigh the change in unfilled units against the cash required.'
+    elif code == 'raise_budget':
+        test = 'Check whether the drop in shortage penalties exceeds the added holding cost and the extra spending is affordable.'
+    elif code == 'reduce_budget':
+        test = 'Reject the cut if extra shortage penalties outweigh holding savings.'
+    elif code == 'shorter_lead':
+        test = 'Check whether earlier deliveries reduce unfilled units without building excess stock.'
+    elif code == 'raise_stock':
+        test = 'Check whether fewer early shortages justify carrying more starting stock.'
+    elif code == 'longer_lead':
+        test = 'Check the service loss if deliveries slip and the last order must move forward.'
+    else:
+        test = 'Check whether lower starting stock saves enough holding cost to offset extra shortages.'
+    if service:
+        return f"{test} Protect the current {metrics['demand_filled_pct']:.3f}% fill rate."
+    if brief['objective'] == objective_name(COST):
+        return f"{test} Aim to beat ${metrics['operating_cost']:,.2f} over the same 26 weeks while meeting your service target."
+    return f"{test} Favor the trial if one metric improves without worsening the other."
+
+
+def trial_plan(brief):
+    return brief['plans']['Plan B'] if brief['view'] == 'comparison' else next(iter(brief['plans'].values()))
+
+
+def local_notes(brief):
+    """Always offer a runnable test, even if the provider fails or is unavailable."""
+    plan = trial_plan(brief)
+    usage = plan['budget_usage']
+    constrained = usage['at_cap'] > usage['order_weeks'] / 2
+    service = brief['objective'] == objective_name(SERVICE)
+    short = plan['full_period']['unfilled_units'] > 0
+    relax = short and (constrained or (service and usage['at_cap'] > 0))
+    preferred = ['middle_budget']
+    if relax:
+        preferred += ['raise_budget', 'shorter_lead', 'raise_stock']
+    elif service and short:
+        preferred += ['shorter_lead', 'raise_stock']
+    preferred += ['reduce_budget', 'reduce_stock', 'longer_lead']
+    available = brief['scenarios']
+    code = next((k for k in preferred if k in available), next(iter(available)))
+    notes = dict(scenario_id=code, monitor=trial_criterion(brief, code))
+    if brief['view'] == 'single':
+        if constrained:
+            risk = 'Frequent budget limits can leave too little cash to replenish fast sellers when several products need stock together.'
+        elif short:
+            risk = 'Check weeks with unfilled demand against the weekly cap before committing more cash. Extra budget only helps when the cap binds.'
+        else:
+            risk = 'Full service in the replay may depend on carrying surplus stock. Check ending inventory before committing cash.'
+        notes['risk'] = risk
+    else:
+        for name, field in [('Plan A', 'plan_a'), ('Plan B', 'plan_b')]:
+            p = brief['plans'][name]
+            usage = p['budget_usage']
+            notes[field] = ('Check whether the cash cap prevents timely replenishment when multiple items need stock.'
+                            if usage['at_cap'] > usage['order_weeks'] / 2 else
+                            'Check whether the inventory left at the end ties up cash needed for the next cycle.')
+        if notes['plan_a'] == notes['plan_b']:
+            notes['plan_b'] = 'Review the weeks with unfilled demand before adopting the changed inputs.'
+    return notes
 
 
 class AnalysisError(Exception):
@@ -204,47 +308,55 @@ class RequestLimit:
             self.times.append(now)
 
 
-INSTRUCTIONS = """Write an executive decision brief for a retail manager reviewing a historical simulation.
-The app displays the decision, objective, exact evidence and suggested input change. Echo decision exactly.
-Use the supplied evidence and do not repeat numbers, names, rankings or headings in the prose.
-Operating cost equals holding cost plus unfilled-unit cost over the full period. These are the only
-two costs that can offset each other. Purchase spend draws on a weekly cash budget. Ending inventory
-is an asset valued at purchase cost. Never net either against operating cost or claim realized savings.
-Use the full period to assess policy. The selected week is context only. If rates differ, avoid
-cost rankings across plans. Never assume a service target, available funds or a causal explanation.
-For cost priority, explain which cost component matters and the service risk. For demand filled,
-explain the cost or inventory commitment of higher service. For balanced trade-offs, say when each
-alternative makes sense. Respect ties. Keep each sentence under twenty words, in plain English.
-For a single model write risk, a concrete condition under which the choice might fail.
-For a comparison write plan_a and plan_b, a distinct managerial implication for each.
-Select exactly one scenario_id from scenarios. Use middle_budget when offered to test a compromise.
-In comparisons the change applies only to B. In monitor, state what to check in this test and why.
-Do not restate the parameter change or promise a result. Do not direct live purchases.
-Use no digits, currency signs, markdown or plan labels in prose. Omit filler and avoid generic advice."""
+INSTRUCTIONS = """You advise a retail inventory manager. The app already displays its computed decision,
+cost drivers and service difference. Treat them as fixed. Never rank, rename or select a winning plan.
+Explain a concrete operational risk using the full replay. The only evidence is budget usage,
+holding cost, shortage penalties, demand filled, purchase spend, and remaining inventory.
+Ground each implication in an observed trade-off. Do not speculate about suppliers or external causes.
+If the cap is rarely reached, explain why raising it may do little. If often reached, consider
+whether the cash released is worth the unmet demand. Avoid symmetric boilerplate.
+For minimum cost, explain when shortage penalties could outweigh holding savings. For service,
+explain the cash or stock needed to protect fill. For trade-offs give a condition for each option.
+Do not compare costs at different rates. Purchase spend draws on cash and ending stock is an asset.
+Neither enters operating cost. Never promise savings or assume a service target.
+Select one scenario_id from scenarios. Use middle_budget when available. In comparisons only B changes.
+The app supplies the test criteria. Only explain why the selected test matters for this plan.
+Use one short sentence per prose field. No numbers, currency, plan or model names, markup or generic advice.
+Describe possibilities, not unobserved facts."""
 
 
 def _fields(brief):
-    return ['plan_a', 'plan_b', 'monitor'] if brief['view'] == 'comparison' else ['risk', 'monitor']
+    return ['plan_a', 'plan_b'] if brief['view'] == 'comparison' else ['risk']
 
 
 def request_body(brief):
-    example = {'decision': brief['decision'], 'scenario_id': 'one of the supplied scenario keys'}
-    example.update({field: 'One specific sentence.' for field in _fields(brief)})
-    prompt = (INSTRUCTIONS + '\nReturn only a JSON object with exactly these keys. '
-              'Replace all placeholders and keep the decision.\n' + json.dumps(example))
+    example = {'scenario_id': '<one supplied scenario key>'}
+    if brief['view'] == 'single':
+        example['risk'] = '<when the current choice could fail and why>'
+    else:
+        example.update(plan_a='<specific risk or condition for adopting A>',
+                       plan_b='<different trade-off to consider before adopting B>')
+    prompt = (INSTRUCTIONS + '\nReturn only JSON matching these keys. Replace all placeholders. '
+              'Do not include a decision field.\n' + json.dumps(example))
     messages = [{'role': 'system', 'content': prompt},
                 {'role': 'user', 'content': json.dumps(brief, allow_nan=False)}]
-    # Allow room for thinking while keeping the visible notes short.
-    return dict(model=MODEL, messages=messages, stream=False, max_tokens=6144,
-                thinking={'type': 'enabled'}, reasoning_effort=EFFORT,
+    return dict(model=MODEL, messages=messages, stream=False, max_tokens=384,
+                thinking={'type': 'disabled'}, temperature=0.2,
                 response_format={'type': 'json_object'})
 
 
 def validate_notes(data, brief):
     fields = _fields(brief)
-    if (not isinstance(data, dict) or set(data) != {'decision', 'scenario_id', *fields}
-            or data['decision'] != brief['decision']):
-        raise AnalysisError('The response did not match the simulation decision.')
+    if not isinstance(data, dict):
+        raise AnalysisError('The response was not a structured brief.')
+    # An unsolicited decision may never change the simulator's selection.
+    if 'decision' in data:
+        if data['decision'] != brief['decision']:
+            raise AnalysisError('The response contradicted the simulation decision.')
+        data = {k: v for k, v in data.items() if k != 'decision'}
+    # Discard optional commentary. Only allowlisted fields can reach the UI.
+    if not {'scenario_id', *fields}.issubset(data) or set(data) - {'scenario_id', *fields, 'monitor', 'trade_off'}:
+        raise AnalysisError('The response had missing or unexpected fields.')
     code = data['scenario_id']
     if not isinstance(code, str) or code not in brief['scenarios']:
         raise AnalysisError('The proposed change is outside the available scenarios.')
@@ -252,14 +364,16 @@ def validate_notes(data, brief):
         note = data[field]
         if (not isinstance(note, str) or not 10 <= len(note.strip()) <= 320
                 or note.strip() == 'One specific sentence.'
-                or re.search(r'[\d$%<>#*_\n]|https?://|\b(?:plan [ab]|winner|guarantee\w*|recommend\w*|choose|prefer\w*)\b', note, re.I)):
+                or re.search(r'[\d$%<>#*_\n]|https?://|\b(?:plan [ab]|winner|guarantee\w*|recommend\w*|'
+                             r'choose|prefer\w*|suppliers?|vendors?|promotions?|seasonality)\b', note, re.I)):
             raise AnalysisError('The response failed the wording or numeric checks.')
-    return {'scenario_id': code, **{field: data[field].strip() for field in fields}}
+    return {'scenario_id': code, 'monitor': trial_criterion(brief, code),
+            **{field: data[field].strip() for field in fields}}
 
 
 def generate(brief, key):
     """One bounded HTTPS call. Do not log the request, key or error body."""
-    conn = HTTPSConnection('api.deepseek.com', timeout=90)
+    conn = HTTPSConnection('api.deepseek.com', timeout=REQUEST_TIMEOUT)
     try:
         conn.request('POST', '/chat/completions', json.dumps(request_body(brief)).encode(),
                      {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})

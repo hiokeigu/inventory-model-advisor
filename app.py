@@ -264,6 +264,13 @@ def analysis_limit():
     return advice.RequestLimit()
 
 
+@st.cache_data(ttl=3600, max_entries=128, show_spinner=False)
+def cached_analysis(identity, _brief, _key):
+    """Only identical aggregate requests reuse a validated result. Never cache credentials."""
+    analysis_limit().reserve()
+    return advice.generate(_brief, _key)
+
+
 def api_key():
     key = os.getenv('DEEPSEEK_API_KEY')
     if not key:
@@ -348,16 +355,31 @@ def render_analysis(brief, pending, model):
         if pending:
             st.caption('Apply your input changes before generating an analysis.')
             return
+        failed_id, error = st.session_state.get('analysis_error', (None, ''))
+        if not pressed and notes is None and failed_id != identity:
+            st.caption('Get a decision brief and a scenario to test.')
+            return
+        body = (f'<div class="brief-verdict">{escape(brief["title"])}</div>'
+                f'<p>{escape(advice.decision_guidance(brief))}</p>'
+                f'<div class="brief-label">Business Impact</div>{escape(brief["evidence"])}')
+        if comparing:
+            a, b = (brief['plans'][name]['full_period'] for name in ('Plan A', 'Plan B'))
+            cash = advice.difference(round(b['purchase_spend'] - a['purchase_spend'], 2), money=True)
+            stock = advice.difference(round(b['ending_stock_value'] - a['ending_stock_value'], 2), money=True)
+            body += (f'<div class="advice-assets">Separately, Plan B’s purchase spend is {cash} '
+                     f'and its ending inventory value is {stock}.</div>')
+        body += f'<div class="advice-assets">{escape(advice.budget_evidence(brief))}</div>'
+        panel = st.empty()
         if pressed and notes is None:
+            # First paint is local. It stays useful even on a slow network.
+            panel.markdown(f'<div class="advice-body">{body}</div>', unsafe_allow_html=True)
             key = api_key()
-            error = ''
             if not key:
                 error = 'AI is off. Set DEEPSEEK_API_KEY in Streamlit Secrets to enable it.'
             else:
                 try:
-                    analysis_limit().reserve()
-                    with st.spinner('Comparing Plan A and Plan B…' if comparing else 'Reviewing your replenishment plan…'):
-                        notes = advice.generate(brief, key)
+                    with st.spinner('Reviewing risks and the next test…'):
+                        notes = cached_analysis(identity, brief, key)
                 except advice.AnalysisError as exc:
                     error = str(exc)
             if notes:
@@ -366,47 +388,38 @@ def render_analysis(brief, pending, model):
                 cache[identity] = notes
                 st.session_state.pop('analysis_error', None)
                 st.rerun()
-            else:
-                st.session_state.analysis_error = (identity, error)
+            st.session_state.analysis_error = (identity, error)
 
-        failed_id, error = st.session_state.get('analysis_error', (None, ''))
-        if notes is None and failed_id != identity:
-            st.caption('Get a decision brief and a scenario to test.')
-            return
-        if notes is None:
-            st.caption(error + ' Showing the rule-based summary only.')
-        body = (f'<div class="brief-verdict">{escape(brief["title"])}</div>'
-                f'<div class="brief-label">Business Impact</div>{escape(brief["evidence"])}')
+        ai_ready = notes is not None
+        if not ai_ready:
+            notes = advice.local_notes(brief)
+            body = ('<div class="advice-scope"><strong>Simulation only · rule-based guidance</strong>'
+                    ' AI analysis unavailable.</div>' + body)
+        body += '<div class="brief-label">Trade-offs &amp; Risks</div>'
         if comparing:
-            a, b = (brief['plans'][name]['full_period'] for name in ('Plan A', 'Plan B'))
-            cash = advice.difference(round(b['purchase_spend'] - a['purchase_spend'], 2), money=True)
-            stock = advice.difference(round(b['ending_stock_value'] - a['ending_stock_value'], 2), money=True)
-            body += (f'<div class="advice-assets">Separately, Plan B’s purchase spend is {cash} '
-                     f'and its ending inventory value is {stock}.</div>')
-        if notes:
-            body += '<div class="brief-label">Trade-offs &amp; Risks</div>'
-            if comparing:
-                for k, label in [('plan_a', 'Plan A'), ('plan_b', 'Plan B')]:
-                    body += f'<p><strong>{label}</strong>{escape(notes[k])}</p>'
-            else:
-                body += escape(notes['risk'])
-            prior_a = st.session_state.plan_a['parameters'] if comparing else None
-            choices = scenarios.options(st.session_state.applied_simulation['parameters'], prior_a)
-            change = choices[notes['scenario_id']]
-            target = 'Plan B · ' if comparing else ''
-            body += (f'<div class="brief-label">Suggested Action</div>'
-                     f'<strong>{target}{escape(change.description)}.</strong> {escape(notes["monitor"])}')
-        st.markdown(f'<div class="advice-body">{body}</div>', unsafe_allow_html=True)
-        if notes:
-            if 'trial' not in st.session_state:
-                if st.button('Try Suggested Scenario', key='try_' + identity, type='primary',
-                             help='Apply this one input and run the simulator. You can restore the previous inputs.'):
-                    run_trial(change, model, brief['view'])
-                st.caption('Runs the simulator only. Plan A stays saved.' if comparing else
-                           'Runs the simulator only. You can restore the previous inputs.')
-            else:
-                st.caption('Keep or restore the current trial before starting another one.')
-            st.caption('The app calculates the figures and ranking. DeepSeek V4 Pro interprets the risk and selects a test.')
+            for k, label in [('plan_a', 'Plan A'), ('plan_b', 'Plan B')]:
+                body += f'<p><strong>{label}</strong>{escape(notes[k])}</p>'
+        else:
+            body += escape(notes['risk'])
+        prior_a = st.session_state.plan_a['parameters'] if comparing else None
+        choices = scenarios.options(st.session_state.applied_simulation['parameters'], prior_a)
+        change = choices[notes['scenario_id']]
+        target = 'Plan B · ' if comparing else ''
+        body += (f'<div class="brief-label">Suggested Action</div>'
+                 f'<strong>{target}{escape(change.description)}.</strong> {escape(notes["monitor"])}')
+        panel.markdown(f'<div class="advice-body">{body}</div>', unsafe_allow_html=True)
+        if 'trial' not in st.session_state:
+            if st.button('Try Suggested Scenario', key='try_' + identity, type='primary',
+                         help='Apply this one input and run the simulator. You can restore the previous inputs.'):
+                run_trial(change, model, brief['view'])
+            st.caption('Runs the simulator only. Plan A stays saved.' if comparing else
+                       'Runs the simulator only. You can restore the previous inputs.')
+        else:
+            st.caption('Keep or restore the current trial before starting another one.')
+        if ai_ready:
+            st.caption('DeepSeek V4 Pro explains the risk and selects a test. Identical requests can reuse a prior analysis.')
+        else:
+            st.caption(error + ' The rule-based test runs locally. Select Generate Analysis to retry.')
 
 
 def order_summary(plans, week, model):
@@ -630,7 +643,7 @@ with results_column:
 
     @st.dialog('Methodology', width='medium')
     def methodology():
-        st.write('Generate Analysis sends applied inputs and aggregate results to DeepSeek on request. '
+        st.write('Generate Analysis reuses a matching brief when available. Otherwise it sends the applied inputs and aggregate results to DeepSeek. '
                  'The app calculates the ranking and figures. AI interprets risk and picks a test from permitted inputs. Try Suggested Scenario runs one local simulation and keeps the original settings available to restore. '
                  'The comparison uses Poisson for both plans. Different cost rates require a common basis for a cost ranking.')
         st.write('The simulation replays 26 weeks of DataCo orders from April 3 to September 25, 2017. '

@@ -62,6 +62,7 @@ def test_rules():
 
 
 def test_app():
+    st.cache_data.clear()
     def detail(css):
         return next(x.value for x in app.markdown if f'class="{css}"' in x.value)
 
@@ -70,7 +71,9 @@ def test_app():
         return next(x for x in app.button if x.key and x.key.startswith('analyze_'))
 
     def reply(decision, code='reduce_budget', **notes):
-        payload = {'decision': decision, **notes, 'monitor': 'Check the effect on unfilled demand.', 'scenario_id': code}
+        payload = {**notes, 'scenario_id': code}
+        if decision is not None:
+            payload['decision'] = decision
         message = {'role': 'assistant', 'content': json.dumps(payload), 'reasoning_content': 'ignored'}
         response.read.return_value = json.dumps({'choices': [{'finish_reason': 'stop', 'message': message}]}).encode()
 
@@ -85,18 +88,23 @@ def test_app():
         assert any('rule-based' in c.value for c in app.caption)
         assert not client.request.called
         st.secrets['advisor'] = {'DEEPSEEK_API_KEY': 'offline-test'}
-        reply('Selected model', risk='Watch the service risk when tightening the purchasing budget.')
+        assert 'Suggested Action' in detail('advice-body') and 'rule-based' in detail('advice-body')
+        assert '2 of 25' in detail('advice-body') and '99.024%' in detail('advice-body')
+        reply(None, risk='Watch the service risk when tightening the purchasing budget.',
+              monitor='Reject if shortages exceed 585.', trade_off='Untrusted extra text.')
         button().click().run()
         assert 'Watch the service risk' in detail('advice-body')
         assert button().disabled and client.request.call_count == 1
         method, path, body, headers = client.request.call_args.args
         request = json.loads(body)
-        connection.assert_called_once_with('api.deepseek.com', timeout=90)
-        assert request['max_tokens']==6144
+        assert '585' not in detail('advice-body') and 'Untrusted' not in detail('advice-body')
+        assert '17,734.61' in detail('advice-body')
+        connection.assert_called_once_with('api.deepseek.com', timeout=8)
+        assert request['max_tokens']==384
         assert (method,path) == ('POST','/chat/completions')
         assert headers['Authorization']=='Bearer offline-test'
-        assert request['model']=='deepseek-v4-pro' and request['reasoning_effort']=='high'
-        assert request['thinking']=={'type':'enabled'} and request['stream'] is False
+        assert request['model']=='deepseek-v4-pro' and 'reasoning_effort' not in request
+        assert request['thinking']=={'type':'disabled'} and request['stream'] is False
         assert [m['role'] for m in request['messages']]==['system', 'user']
         assert request['response_format']=={'type':'json_object'} and 'offline-test' not in json.dumps(request)
         assert 'JSON' in request['messages'][0]['content'] and 'ignored' not in detail('advice-body')
@@ -110,6 +118,12 @@ def test_app():
         assert peer['full_period']['purchase_spend'] == 3985018.87
         assert '2,522.19' in single['evidence'] and '238.09' in single['evidence'] and '2,284.11' in single['evidence']
         assert single['scenarios']['reduce_budget'].endswith('1.15×')
+        assert chosen['budget_usage']==dict(at_cap=2,order_weeks=25)
+        assert rec.local_notes(single)['scenario_id']=='reduce_budget'
+        assert 'maximum service' in rec.decision_guidance(dict(single,objective='Maximize Demand Filled'))
+        expect_error(rec.validate_notes, dict(scenario_id='reduce_budget',risk='Supplier delays explain the shortage.'), single)
+        expect_error(rec.validate_notes, dict(scenario_id='reduce_budget',risk='Check cash usage.',other='Unsupported'), single)
+        assert 'Reprice' in rec.decision_guidance(dict(single,same_cost_rates=False))
         for m in [chosen, peer]:
             f = m['full_period']
             assert abs(f['holding_cost'] + f['unfilled_unit_cost'] - f['operating_cost']) < .011
@@ -128,6 +142,10 @@ def test_app():
         assert chosen['selected_week']['budget'] == peer['selected_week']['budget']
         app.run()
         assert button().disabled and client.request.call_count == 1
+        other = AppTest.from_file('app.py', default_timeout=120).run()
+        next(b for b in other.button if b.key and b.key.startswith('analyze_')).click().run()
+        assert not other.exception and client.request.call_count == 1
+        assert any('Watch the service risk' in x.value for x in other.markdown)
         original = app.selectbox(key='plan_week').value
         earlier = engine.weeks[engine.sim_weeks[1]]
         app.selectbox(key='plan_week').set_value(earlier).run()
@@ -147,7 +165,7 @@ def test_app():
         app.run()
         assert 'Plan B' in detail('budget-context') and not button().disabled
         assert client.request.call_count==1
-        reply('Plan A', 'middle_budget', plan_a='Check whether the higher purchasing allowance is available.',
+        reply(None, 'middle_budget', plan_a='Check whether the higher purchasing allowance is available.',
               plan_b='Watch for unfilled demand under the tighter cap.')
         button().click().run()
         assert 'Plan A has the lowest operating cost' in detail('advice-body') and 'tighter cap' in detail('advice-body')
@@ -173,6 +191,13 @@ def test_app():
         response.status = 429
         button().click().run()
         assert any('usage limit' in c.value for c in app.caption) and 'tighter cap' not in detail('advice-body')
+        assert 'rule-based' in detail('advice-body') and 'Suggested Action' in detail('advice-body')
+        assert '25 of 25' in detail('advice-body') and '1.00×' in detail('advice-body')
+        assert not button().disabled
+        next(b for b in app.button if b.key and b.key.startswith('try_')).click().run()
+        assert app.session_state.applied_simulation['parameters'][4] == 1 and client.request.call_count==3
+        app.button(key='restore_trial').click().run()
+        assert client.request.call_count==3
         assert not app.exception
         response.status = 200
         reply('Plan B', 'middle_budget', plan_a='Check holding costs.', plan_b='Check unmet orders.')
@@ -190,10 +215,18 @@ def test_app():
             expect_error(rec.generate, context, 'offline-test')
         client.request.side_effect = TimeoutError()
         expect_error(rec.generate, context, 'offline-test')
+        button().click().run()
+        assert 'rule-based' in detail('advice-body') and '1.00×' in detail('advice-body')
+        assert any('timed out' in c.value for c in app.caption)
+        assert not button().disabled
+    print('PASS: cross-session reuse, budget usage, actionable fallback after timeout or rate limit, rejected supplier claims.')
     print('PASS: Cost decomposition, one-click simulation and restore for both views, saved A and prior B, DeepSeek V4 Pro offline API contract, click-only generation, per-session reuse, pending edits, week changes, both views, missing key, timeout and rejected outputs.')
 
 
 def test_trial_controls():
+    # Isolate this flow from the preceding simulated timeout and rate-limit calls.
+    st.cache_resource.clear()
+    st.cache_data.clear()
     def suggest(brief, key):
         return rec.validate_notes(dict(decision=brief['decision'], scenario_id=code,
                                        risk='Watch for rising unfilled demand.',
