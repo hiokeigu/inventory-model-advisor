@@ -13,7 +13,8 @@ with patch('scipy.optimize.linprog', wraps=linprog) as optimizer:
         assert len(app.metric)==5
     healthy()
     assert [t.label for t in app.tabs][:2]==['Graph','Table']
-    assert [t.value for t in app.sidebar.title]==['Inventory Model Advisor']
+    assert [t.value for t in app.sidebar.title]==['Business Inputs']
+    assert any('Inventory Model Advisor' in m.value for m in app.main.markdown)
     assert not app.main.title
     assert not any('DataCo historical simulation' in x.value for x in app.markdown)
     assert app.metric[0].value=='$17.7K'  # compact card; exact value is in the card's help tooltip
