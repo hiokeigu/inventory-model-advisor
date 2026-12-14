@@ -59,12 +59,12 @@ def sku_details(sku, week, sources):
             return '—' if pd.isna(value) else f'{value:,.0f}'
 
         decision[label] = {
-            'Expected arrival week': arrival.strftime('%b %d, %Y'),
+            'Arrival week': arrival.strftime('%b %d, %Y'),
             'Current available stock': units('Starting_Inventory'),
             'Incoming stock from previous orders': units('Scheduled_Inbound_Units'),
-            'Expected sales before arrival': units('Forecast_Use_Before_Arrival'),
-            'Expected remaining stock at arrival': units('Projected_Stock_Before_New_Order'),
-            'Forecasted demand range': (
+            'Expected demand before arrival': units('Forecast_Use_Before_Arrival'),
+            'Expected remaining stock at arrival (before this order)': units('Projected_Stock_Before_New_Order'),
+            'Forecasted demand range (arrival week)': (
                 f'{units("Arrival_Scenario_Min")} – {units("Arrival_Scenario_Max")}' if row.Order_Allowed else '—'),
             'Recommended order quantity': units(UNITS),
             'Estimated unit cost': f'${row.Unit_Purchase_Cost:,.2f}',
