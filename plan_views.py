@@ -59,16 +59,16 @@ def sku_details(sku, week, sources):
             return '—' if pd.isna(value) else f'{value:,.0f}'
 
         decision[label] = {
-            'Arrival week': arrival.strftime('%b %d, %Y'),
-            'Stock after scheduled receipts': units('Starting_Inventory'),
-            'Previously ordered units due by arrival': units('Scheduled_Inbound_Units'),
-            'Expected use before arrival': units('Forecast_Use_Before_Arrival'),
-            'Projected stock before the new order arrives': units('Projected_Stock_Before_New_Order'),
-            'Demand scenarios for the arrival week': (
+            'Expected Arrival Week': arrival.strftime('%b %d, %Y'),
+            'Current Available Stock': units('Starting_Inventory'),
+            'Incoming Stock from Previous Orders': units('Scheduled_Inbound_Units'),
+            'Expected Sales Before Arrival': units('Forecast_Use_Before_Arrival'),
+            'Expected Remaining Stock at Arrival': units('Projected_Stock_Before_New_Order'),
+            'Forecasted Demand Range': (
                 f'{units("Arrival_Scenario_Min")} – {units("Arrival_Scenario_Max")}' if row.Order_Allowed else '—'),
-            'Recommended order (units)': units(UNITS),
-            'Estimated purchase price per unit': f'${row.Unit_Purchase_Cost:,.2f}',
-            'Estimated purchase spend': f'${row[SPEND]:,.2f}',
+            'Recommended Order Quantity': units(UNITS),
+            'Estimated Unit Cost': f'${row.Unit_Purchase_Cost:,.2f}',
+            'Estimated Purchase Cost': f'${row[SPEND]:,.2f}',
         }
         if not row.Order_Allowed or arrival not in product.index:
             outcome[label] = {'Coverage': 'Arrival outside the replay'}
