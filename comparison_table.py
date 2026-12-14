@@ -25,8 +25,8 @@ def render_comparison(table, recommended):
             cells.append(f'<td data-value="{sort_value}">{display}</td>')
         highlight = 'recommended' if row['Model'] in recommended else ''
         rows.append(f'<tr class="{highlight}">' + ''.join(cells) + '</tr>')
-    markup = css("""<!doctype html><html><head><meta charset="utf-8"><style>
-    *{box-sizing:border-box}body{margin:0;background:$bg;color:$text;font:14px system-ui,sans-serif}
+    markup = css("""<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&display=swap"><style>
+    *{box-sizing:border-box}body{margin:0;background:$bg;color:$text;font:14px 'Source Sans 3','Source Sans Pro',sans-serif}
     .wrap{overflow-x:auto}
     table{border-collapse:collapse;width:100%;text-align:right;background:$card}
     th,td{padding:9px 10px;border-bottom:1px solid $rule;white-space:nowrap}
@@ -34,7 +34,7 @@ def render_comparison(table, recommended):
     th button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit;width:100%}
     th button:focus-visible{outline:2px solid $accent;outline-offset:4px}
     th span{font-size:11px;color:$accent}tr:last-child td{border:0}
-    tr.recommended td{background:$highlight;color:$highlight_text}
+    tr.recommended td{background:#f0f1ef;color:$text;font-weight:600}
     </style></head><body><div class="wrap"><table><thead><tr>""") + headers + """</tr></thead><tbody>""" + ''.join(rows) + """</tbody></table></div>
     <script>
     const table=document.querySelector('table');

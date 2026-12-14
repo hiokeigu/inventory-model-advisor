@@ -89,7 +89,7 @@ def test_app():
         assert not client.request.called
         st.secrets['advisor'] = {'DEEPSEEK_API_KEY': 'offline-test'}
         assert 'Suggested Action' in detail('advice-body') and 'rule-based' in detail('advice-body')
-        assert '2 of 25' in detail('advice-body') and '99.024%' in detail('advice-body')
+        assert '2 of 25' in detail('advice-body') and '99.026%' in detail('advice-body')
         reply(None, risk='Watch the service risk when tightening the purchasing budget.',
               monitor='Reject if shortages exceed 585.', trade_off='Untrusted extra text.')
         button().click().run()
@@ -98,7 +98,7 @@ def test_app():
         method, path, body, headers = client.request.call_args.args
         request = json.loads(body)
         assert '585' not in detail('advice-body') and 'Untrusted' not in detail('advice-body')
-        assert '17,734.61' in detail('advice-body')
+        assert '17,842.48' in detail('advice-body')
         connection.assert_called_once_with('api.deepseek.com', timeout=8)
         assert request['max_tokens']==384
         assert (method,path) == ('POST','/chat/completions')
@@ -114,9 +114,9 @@ def test_app():
         chosen = single['plans']['Poisson Regression']
         peer = single['comparison_model']['4-Week Average (baseline)']
         assert single['same_cost_rates'] and chosen['inputs'] == peer['inputs']
-        assert chosen['full_period']['purchase_spend'] == 3928970.40
-        assert peer['full_period']['purchase_spend'] == 3985018.87
-        assert '2,522.19' in single['evidence'] and '238.09' in single['evidence'] and '2,284.11' in single['evidence']
+        assert chosen['full_period']['purchase_spend'] == 3931427.81
+        assert peer['full_period']['purchase_spend'] == 3987041.42
+        assert '2,506.11' in single['evidence'] and '232.27' in single['evidence'] and '2,273.84' in single['evidence']
         assert single['scenarios']['reduce_budget'].endswith('1.15×')
         assert chosen['budget_usage']==dict(at_cap=2,order_weeks=25)
         assert rec.local_notes(single)['scenario_id']=='reduce_budget'
@@ -179,7 +179,7 @@ def test_app():
         next(b for b in app.button if b.key and b.key.startswith('try_')).click().run()
         assert not app.exception and app.session_state.applied_simulation['parameters'][4]==1.
         assert 'Previous B' in detail('trial-scroll') and client.request.call_count==2
-        assert '208,499.95' in detail('trial-scroll') and '+16.866 pp' in detail('trial-scroll')
+        assert '208,603.47' in detail('trial-scroll') and '+16.882 pp' in detail('trial-scroll')
         assert saved_a['plans'].equals(app.session_state.plan_a['plans'])
         assert app.session_state.trial['before']['result'].equals(prior_b['result'])
         app.button(key='restore_trial').click().run()

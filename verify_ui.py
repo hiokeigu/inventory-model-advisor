@@ -17,9 +17,9 @@ with patch('scipy.optimize.linprog', wraps=linprog) as optimizer:
     assert any('Inventory Model Advisor' in m.value for m in app.main.markdown)
     assert not app.main.title
     assert not any('DataCo historical simulation' in x.value for x in app.markdown)
-    assert app.metric[0].value=='$17.7K'  # compact card; exact value is in the card's help tooltip
-    assert '$17,734.61' in app.metric[0].help
-    assert app.metric[1].value=='99.02%'
+    assert app.metric[0].value=='$17.8K'  # compact card; exact value is in the card's help tooltip
+    assert '$17,842.48' in app.metric[0].help
+    assert app.metric[1].value=='99.03%'
     assert app.selectbox(key='lead_time_weekly').options==['1 week','2 weeks','3 weeks']
     last_week=app.session_state.applied_simulation['plans'].Week.max()
     count=optimizer.call_count

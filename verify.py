@@ -50,7 +50,7 @@ def original_simulate(F, carrying_rate, penalty_fraction):
 original_simulate.__globals__.update({k:v for k,v in vars(e).items() if not k.startswith('__')})
 for model in e.METHODS:
     expected,_=original_simulate(e.F[model],.15,.5)
-    actual,_=e.simulate(e.F[model],.15,.5)
+    actual,_=e.simulate(e.F[model],.15,.5,whole_units=False)  # continuous LP reproduces the notebook exactly
     for key in expected:
         assert np.isclose(expected[key],actual[key],rtol=1e-9,atol=1e-5),(model,key)
 base=e.evaluate(.15,.5,1.,1,1.25)

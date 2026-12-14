@@ -89,7 +89,7 @@ with patch('scipy.optimize.linprog',wraps=linprog) as lp, patch.object(st,'downl
     assert not any(item.key=='compare_week' for item in app.selectbox)
     assert lp.call_count==count
     default_summary=comparison_summary(app.session_state.applied_simulation['result'],e.BASELINE)
-    assert '$2,284.11 lower' in default_summary and '15.77 more' in default_summary and '-0.026 percentage points' in default_summary
+    assert '$2,273.84 lower' in default_summary and '14.79 more' in default_summary and '-0.025 percentage points' in default_summary
 
     # Match an arrival to a separate week with a different recorded quantity, then check missing coverage.
     arrival_records=a[['Week','SKU','Recorded_Order_Units','Simulated_Fulfilled_Units','Simulated_Unmet_Units']]

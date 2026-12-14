@@ -137,7 +137,18 @@ def residual_quantiles(F, t, lead, n_scen):
         return None
     levels = (np.arange(n_scen) + 0.5) / n_scen
     return np.quantile(z, levels)
-def simulate(F, carrying_rate, penalty_fraction, initial_mult=1., lead=1, budget_mult=1.25, holding_per_unit_week=None, penalty_per_unit=None, budget_per_week=None, decision_log=None):
+def whole_units_within_budget(q, unit_cost, budget):
+    """Round each LP order up to a whole unit; if that breaks the budget, keep the largest fractions rounded up while they fit."""
+    up=np.ceil(q-1e-9)
+    if up@unit_cost<=budget+1e-6:
+        return up
+    down=np.floor(q+1e-9); left=budget-down@unit_cost
+    for i in np.argsort(-(q-down)):
+        if q[i]-down[i]>1e-9 and unit_cost[i]<=left+1e-9:
+            down[i]+=1; left-=unit_cost[i]
+    return down
+
+def simulate(F, carrying_rate, penalty_fraction, initial_mult=1., lead=1, budget_mult=1.25, holding_per_unit_week=None, penalty_per_unit=None, budget_per_week=None, decision_log=None, whole_units=True):
     n=len(products)
     h=COST*carrying_rate/52 if holding_per_unit_week is None else np.full(n,holding_per_unit_week)
     penalty=PRICE*MARGIN*penalty_fraction if penalty_per_unit is None else np.full(n,penalty_per_unit)
@@ -170,6 +181,8 @@ def simulate(F, carrying_rate, penalty_fraction, initial_mult=1., lead=1, budget
             z=residual_quantiles(F,t,lead,N_SCENARIOS)
             scen=f[:,None] if z is None else np.maximum(f[:,None]+z[None,:]*np.sqrt(np.maximum(f,1))[:,None],0)
             q=solve_order_lp(base,scen,h[idx],penalty[idx],COST[idx],weekly_budget)
+            if whole_units:  # dashboard: purchase whole units; the notebook keeps the continuous LP result
+                q=whole_units_within_budget(q,COST[idx],weekly_budget)
             assert q@COST[idx]<=weekly_budget+1e-5
             q_all[idx]=q; spend+=q@COST[idx]
             if lead==0:

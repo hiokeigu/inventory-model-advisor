@@ -104,27 +104,35 @@ def quadrant_chart(f, baseline):
     zero_x = axes.mark_rule(color=COLORS['border'], strokeWidth=1.2).encode(x=alt.X('v:Q', scale=xs))
     zero_y = axes.mark_rule(color=COLORS['border'], strokeWidth=1.2).encode(y=alt.Y('v:Q', scale=ys))
 
-    # Place labels with a simple vertical separation so close points do not overprint.
+    # Place labels one by one, top to bottom; a label moves down until it clears every label already placed.
     pts = f.copy()
+    pts['side'] = np.where(pts.dCost > xr * .45, -1, 1)
+    unit_x = xr * 2 / 820           # data units per pixel across the plot
+    step = yr * 2 / 330 * 16        # one text line in data units
+    pts['x0'] = pts.dCost + pts.side * xr * .07
+    pts['w'] = pts.Display.str.len() * 6.6 * unit_x
+    pts['lo'] = np.where(pts.side > 0, pts.x0, pts.x0 - pts.w)
+    pts['hi'] = pts['lo'] + pts['w']
     pts['ly'] = pts.dFill
-    step = yr * 2 / 330 * 16
-    for _ in range(40):
-        order = pts.sort_values('ly').index.tolist()
-        moved = False
-        for a, b in zip(order, order[1:]):
-            if abs(pts.at[a, 'dCost'] - pts.at[b, 'dCost']) < xr * .5 and pts.at[b, 'ly'] - pts.at[a, 'ly'] < step:
-                shift = (step - (pts.at[b, 'ly'] - pts.at[a, 'ly'])) / 2
-                pts.at[a, 'ly'] -= shift; pts.at[b, 'ly'] += shift; moved = True
-        if not moved:
-            break
+    placed = [(d - unit_x * 9, d + unit_x * 9, v) for d, v in zip(pts.dCost, pts.dFill)]  # dots are obstacles too
+    for i in pts.sort_values('dFill', ascending=False).index:
+        y = pts.at[i, 'dFill']
+        lo, hi = pts.at[i, 'lo'], pts.at[i, 'hi']
+        while any(lo < h + unit_x * 6 and l < hi + unit_x * 6 and abs(y - py) < step * .9 for l, h, py in placed):
+            y -= step / 2
+        pts.at[i, 'ly'] = y
+        placed.append((lo, hi, y))
     x = alt.X('dCost:Q', scale=xs, title=['Operating cost vs 4-week average', '← cheaper  ·  more expensive →'], axis=alt.Axis(format='+$,.0f', tickCount=5, grid=False))
     y = alt.Y('dFill:Q', scale=ys, title=['Demand filled vs 4-week avg (pp)', '← less  ·  more →'], axis=alt.Axis(format='+.2f', tickCount=5, grid=False))
     color = alt.Color('Role:N', scale=alt.Scale(domain=['Recommended', 'Other'], range=[COLORS['primary'], '#9aa59a']), legend=None)
     dots = alt.Chart(pts).mark_circle(size=170, opacity=1, stroke='white', strokeWidth=1.5).encode(x=x, y=y, color=color, tooltip=_tooltip())
-    leader = alt.Chart(pts).mark_rule(strokeWidth=.8, color=GREY).encode(x='dCost:Q', y='dFill:Q', x2='lx:Q', y2='ly:Q').transform_calculate(lx=f'datum.dCost + {xr*.06}')
-    labels = alt.Chart(pts).mark_text(align='left', dx=0, fontSize=12).encode(
-        x=alt.X('lx:Q', scale=xs), y=alt.Y('ly:Q', scale=ys), text='Display:N',
-        color=alt.condition(alt.datum.Role == 'Recommended', alt.value(COLORS['text']), alt.value(COLORS['muted']))).transform_calculate(lx=f'datum.dCost + {xr*.07}')
+    leader = alt.Chart(pts).mark_rule(strokeWidth=.8, color=GREY).encode(x='dCost:Q', y='dFill:Q', x2='lx:Q', y2='ly:Q').transform_calculate(lx=f'datum.dCost + datum.side * {xr*.06}')
+    label_color = alt.condition(alt.datum.Role == 'Recommended', alt.value(COLORS['text']), alt.value(COLORS['muted']))
+    labels = alt.layer(*[
+        alt.Chart(pts.loc[pts.side.eq(side)]).mark_text(align=align, dx=0, fontSize=12).encode(
+            x=alt.X('lx:Q', scale=xs), y=alt.Y('ly:Q', scale=ys), text='Display:N', color=label_color
+        ).transform_calculate(lx=f'datum.dCost + {side * xr * .07}')
+        for side, align in [(1, 'left'), (-1, 'right')] if pts.side.eq(side).any()])
     chart = alt.layer(shade, qlabel, zero_x, zero_y, leader, dots, labels).properties(height=330)
     return _style(chart)
 

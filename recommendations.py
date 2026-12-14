@@ -38,8 +38,10 @@ def _plan(row, orders, parameters, week):
     selected = orders.loc[orders.Week.eq(week)]
     weekly = orders.loc[orders.Order_Allowed].groupby('Week')
     remaining = weekly.Weekly_Purchasing_Budget.first() - weekly[SPEND].sum()
+    # Orders are whole units, so a capped week can leave less than one unit's price unspent.
+    at_cap = remaining < weekly.Unit_Purchase_Cost.max() + .005
     return dict(inputs=settings(parameters),
-                budget_usage=dict(order_weeks=len(remaining), at_cap=int((remaining < .005).sum())),
+                budget_usage=dict(order_weeks=len(remaining), at_cap=int(at_cap.sum())),
                 full_period=dict(**_metrics(row), purchase_spend=round(float(orders[SPEND].sum()), 2)),
                 selected_week=dict(order_allowed=bool(selected.Order_Allowed.any()),
                                    budget=round(float(selected.Weekly_Purchasing_Budget.iloc[0]), 2),
