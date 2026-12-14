@@ -111,6 +111,24 @@ def detail_table(frame):
     st.markdown(f'<table class="detail-table">{header}<tbody>{"".join(body)}</tbody></table>', unsafe_allow_html=True)
 
 
+def zero_order_reason(sku, week, plans):
+    """Why the plan orders nothing for this SKU, or None when it orders something."""
+    product = plans.loc[plans.SKU.eq(sku) & plans.Week.eq(week)]
+    if product.empty or not product.Order_Allowed.iloc[0] or round(float(product[UNITS].iloc[0])) > 0:
+        return None
+    row = product.iloc[0]
+    left, high = row.Projected_Stock_Before_New_Order, row.Arrival_Scenario_Max
+    if left >= high - 1e-9:
+        return (f'No order needed: the expected {left:,.0f} units left at arrival already cover '
+                f'the high end of the forecast range ({high:,.0f}).')
+    weekly = plans.loc[plans.Week.eq(week) & plans.Order_Allowed]
+    unspent = weekly.Weekly_Purchasing_Budget.iloc[0] - weekly[SPEND].sum()
+    if unspent < weekly.Unit_Purchase_Cost.max() + .005:  # same "budget used up" test as the advice panel
+        return 'No order this week: the purchasing budget was spent on SKUs with a higher expected return.'
+    return ('No order: at the current settings, the cost of holding extra stock outweighs '
+            'the expected cost of a shortfall.')
+
+
 def product_table(frame, week, sources, key):
     """Keep SKU as the row identity even when the displayed table is sorted or filtered."""
     config = {
@@ -130,6 +148,11 @@ def product_table(frame, week, sources, key):
     st.markdown(f'**SKU {item["SKU"]} · {item["Product name"]}** · decision on {week:%b %d, %Y}')
     decision, outcome = sku_details(item['SKU'], week, sources)
     detail_table(decision)
+    for label, plans in sources.items():
+        reason = zero_order_reason(item['SKU'], week, plans)
+        if reason:
+            st.markdown(f'<div class="zero-note">{escape((label + ": " if len(sources) > 1 else "") + reason)}</div>',
+                        unsafe_allow_html=True)
     with st.expander('What happened in the arrival week?'):
         detail_table(outcome)
 

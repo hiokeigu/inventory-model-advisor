@@ -84,6 +84,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .detail-table tbody th {color:$muted;width:55%}
 .detail-table td {color:$text;border-left:1px solid rgba(41,60,48,.08)}
 .detail-table tr.key-row th, .detail-table tr.key-row td {background:#eef3ea;color:$highlight_text;font-weight:600}
+.zero-note {font-size:.85rem;color:$muted;margin:-.4rem 0 .8rem}
 .detail-table .tip {position:relative;display:inline-flex;align-items:center;justify-content:center;width:1.05rem;height:1.05rem;margin-left:.4rem;border:1px solid rgba(82,107,80,.5);border-radius:50%;font-size:.7rem;color:$primary;cursor:help;vertical-align:.1em}
 .detail-table .tip:hover::after, .detail-table .tip:focus::after {content:attr(data-tip);position:absolute;left:1.4rem;top:50%;transform:translateY(-50%);z-index:20;width:20rem;padding:.55rem .7rem;border-radius:.5rem;background:#293c30;color:#fff;font-size:.8rem;line-height:1.4;white-space:normal;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .app-name {font-size:.95rem;font-weight:600;color:$primary;letter-spacing:.01em;margin:0 0 -.35rem}
