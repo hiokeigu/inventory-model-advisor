@@ -12,7 +12,7 @@ SPEND = 'Estimated_Purchase_Cost'
 PLAN_COLUMNS = {
     'SKU': 'SKU', 'Product_Name': 'Product name', UNITS: 'Order units',
     SPEND: 'Purchase spend', 'Starting_Inventory': 'Starting inventory',
-    'Forecast_Demand': 'Forecast units',
+    'Forecast_Demand': 'Forecast demand (this week)',
 }
 
 
@@ -227,13 +227,7 @@ def compare_table(measures):
         })
     table = pd.DataFrame(records).set_index('Measure')
 
-    def shade(value):  # sign only: green for an increase, red for a decrease, unchanged stays plain
-        if value.startswith('+'):
-            return 'background-color:#e3eedd;color:#2f5a35'
-        if value.startswith('−'):
-            return 'background-color:#f7e1e0;color:#8a2f2f'
-        return ''
-    st.table(table.style.map(shade, subset=['Change (B − A)']))
+    st.table(table)
 
 
 def render_plan_comparison(applied, draft_parameters):
