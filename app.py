@@ -462,7 +462,7 @@ def render_analysis(brief, pending, model):
                            for k, label in [('plan_a', 'Plan A'), ('plan_b', 'Plan B')])
         else:
             risk = escape(notes['risk'])
-        body += rec_row('Watch out', risk, source)
+        body += rec_row('Risks', risk, source)
         prior_a = st.session_state.plan_a['parameters'] if comparing else None
         choices = scenarios.options(st.session_state.applied_simulation['parameters'], prior_a)
         change = choices[notes['scenario_id']]
