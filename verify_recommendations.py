@@ -85,7 +85,7 @@ def test_app():
         app = AppTest.from_file('app.py', default_timeout=120).run()
         assert '153,797.43' in detail('budget-context') and '192,246.79' in detail('budget-context')
         button().click().run()
-        assert any('rule-based' in c.value for c in app.caption)
+        assert 'rule-based' in detail('advice-body')
         assert not client.request.called
         st.secrets['advisor'] = {'DEEPSEEK_API_KEY': 'offline-test'}
         assert 'Try next' in detail('advice-body') and 'rule-based' in detail('advice-body')
@@ -190,7 +190,7 @@ def test_app():
         assert client.request.call_count==2
         response.status = 429
         button().click().run()
-        assert any('usage limit' in c.value for c in app.caption) and 'tighter cap' not in detail('advice-body')
+        assert 'usage limit' in detail('advice-body') and 'tighter cap' not in detail('advice-body')
         assert 'rule-based' in detail('advice-body') and 'Try next' in detail('advice-body')
         assert '25 of 25' in detail('advice-body') and '1.00×' in detail('advice-body')
         assert not button().disabled
@@ -217,7 +217,7 @@ def test_app():
         expect_error(rec.generate, context, 'offline-test')
         button().click().run()
         assert 'rule-based' in detail('advice-body') and '1.00×' in detail('advice-body')
-        assert any('timed out' in c.value for c in app.caption)
+        assert 'timed out' in detail('advice-body')
         assert not button().disabled
     print('PASS: cross-session reuse, budget usage, actionable fallback after timeout or rate limit, rejected supplier claims.')
     print('PASS: Cost decomposition, one-click simulation and restore for both views, saved A and prior B, DeepSeek V4 Pro offline API contract, click-only generation, per-session reuse, pending edits, week changes, both views, missing key, timeout and rejected outputs.')

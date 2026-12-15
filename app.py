@@ -169,7 +169,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .rec-label small {display:block;font-weight:400;letter-spacing:0;text-transform:none;color:$muted;font-size:.75rem}
 .rec-text {font-size:1.02rem}
 .rec-text b.good {color:#3c6e3c} .rec-text b.bad {color:#8a5a2b}
-.rec-status {font-size:.78rem;font-style:italic;color:$muted;margin-top:.1rem}
+.rec-status {font-size:.85rem;color:#b3261e;margin-top:.15rem}
 .rec-test {font-size:1.12rem;font-weight:700}
 .rec-crit {font-size:.92rem;color:$muted;margin-top:.1rem}
 @media (max-width: 640px) {.rec-row {grid-template-columns:1fr;gap:.2rem}}
@@ -453,7 +453,9 @@ def render_analysis(brief, pending, model):
         ai_ready = notes is not None
         if not ai_ready:
             notes = advice.local_notes(brief)
-            body = ('<div class="rec-status">Simulation only · rule-based guidance. AI analysis unavailable.</div>' + body)
+            reason = (error or '').strip()
+            body = (f'<div class="rec-status">AI not available. {escape(reason)} '
+                    'Showing rule-based guidance from the simulation. Select Generate Analysis to retry.</div>' + body)
         source = 'AI · DeepSeek' if ai_ready else 'Rule-based'
         if comparing:
             risk = ''.join(f'<p><strong>{label}</strong>{escape(notes[k])}</p>'
@@ -478,8 +480,6 @@ def render_analysis(brief, pending, model):
             st.caption('Keep or restore the current trial before starting another one.')
         if ai_ready:
             st.caption('DeepSeek V4 Pro explains the risk and selects a test. Identical requests can reuse a prior analysis.')
-        else:
-            st.caption(error + ' The rule-based test runs locally. Select Generate Analysis to retry.')
 
 
 def order_summary(plans, week, model):
