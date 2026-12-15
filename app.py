@@ -403,7 +403,7 @@ def why_line(brief):
         d = cur[key] - ref[key]
         tone = 'good' if d < 0 else 'bad' if d > 0 else ''
         return f'{label} <b class="{tone}">{signed_money(d) if round(d, 2) else "unchanged"}</b>'
-    return f"{lead}: {item('Holding cost', 'holding_cost')} · {item('Shortage cost', 'unfilled_unit_cost')} · {usage}"
+    return f"{lead}: {item('Holding cost', 'holding_cost')} · {item('Lost-sale penalty', 'unfilled_unit_cost')} · {usage}"
 
 
 def render_analysis(brief, pending, model):
