@@ -68,6 +68,8 @@ def sku_details(sku, week, sources):
             'Forecasted demand range (arrival week)': (
                 f'{units("Arrival_Scenario_Min")} – {units("Arrival_Scenario_Max")}' if row.Order_Allowed else '—'),
             'Recommended order quantity': units(UNITS),
+            'Stock after this order arrives': (
+                f'{row.Projected_Stock_Before_New_Order + row[UNITS]:,.0f}' if row.Order_Allowed else '—'),
             'Estimated unit cost': f'${row.Unit_Purchase_Cost:,.2f}',
             'Estimated purchase cost': f'${row[SPEND]:,.2f}',
         }
@@ -90,6 +92,9 @@ DETAIL_NOTES = {
     'Expected remaining stock at arrival (before this order)':
         'Current available stock + incoming stock from previous orders - expected demand before arrival, '
         'never below zero. The new order is not added yet.',
+    'Stock after this order arrives':
+        'Expected remaining stock at arrival + recommended order quantity: the stock level the plan aims for in the '
+        'arrival week. Compare it with the forecasted demand range.',
     'Recorded order units':
         'Units customers actually ordered for this SKU in the arrival week, from the DataCo order history. '
         'It was not known when the order was placed; it is used to check the decision afterwards.',
