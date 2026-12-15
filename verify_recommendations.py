@@ -127,7 +127,7 @@ def test_app():
         for m in [chosen, peer]:
             f = m['full_period']
             assert abs(f['holding_cost'] + f['unfilled_unit_cost'] - f['operating_cost']) < .011
-        for label in ['Why', 'Risks', 'Try next']:
+        for label in ['Why', 'Potential risk', 'Try next']:
             assert label in detail('advice-body')
         original_sim = app.session_state.applied_simulation
         next(b for b in app.button if b.key and b.key.startswith('try_')).click().run()

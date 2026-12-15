@@ -164,7 +164,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .st-key-recommendation button[kind="primary"]:disabled p {color:$highlight_text}
 .advice-scope {font-size:.9rem;color:$primary;line-height:1.45}
 .advice-body {line-height:1.5;max-width:none;overflow-wrap:anywhere;padding:.55rem 0 .95rem}
-.rec-row {display:grid;grid-template-columns:8.5rem 1fr;gap:1rem;padding:.75rem 0;border-top:1px solid $rule}
+.rec-row {display:grid;grid-template-columns:10rem 1fr;gap:1rem;padding:.75rem 0;border-top:1px solid $rule}
 .rec-label {font-size:.8rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:$primary;padding-top:.15rem}
 .rec-label small {display:block;font-weight:400;letter-spacing:0;text-transform:none;color:$muted;font-size:.75rem}
 .rec-text {font-size:1.02rem}
@@ -462,7 +462,7 @@ def render_analysis(brief, pending, model):
                            for k, label in [('plan_a', 'Plan A'), ('plan_b', 'Plan B')])
         else:
             risk = escape(notes['risk'])
-        body += rec_row('Risks', risk, source)
+        body += rec_row('Potential risk', risk, source)
         prior_a = st.session_state.plan_a['parameters'] if comparing else None
         choices = scenarios.options(st.session_state.applied_simulation['parameters'], prior_a)
         change = choices[notes['scenario_id']]
