@@ -88,8 +88,8 @@ def test_app():
         assert any('rule-based' in c.value for c in app.caption)
         assert not client.request.called
         st.secrets['advisor'] = {'DEEPSEEK_API_KEY': 'offline-test'}
-        assert 'Suggested Action' in detail('advice-body') and 'rule-based' in detail('advice-body')
-        assert '2 of 25' in detail('advice-body') and '99.026%' in detail('advice-body')
+        assert 'Try next' in detail('advice-body') and 'rule-based' in detail('advice-body')
+        assert '2 of 25' in detail('advice-body') and 'Holding cost' in detail('advice-body')
         reply(None, risk='Watch the service risk when tightening the purchasing budget.',
               monitor='Reject if shortages exceed 585.', trade_off='Untrusted extra text.')
         button().click().run()
@@ -127,7 +127,7 @@ def test_app():
         for m in [chosen, peer]:
             f = m['full_period']
             assert abs(f['holding_cost'] + f['unfilled_unit_cost'] - f['operating_cost']) < .011
-        for label in ['Business Impact', 'Trade-offs &amp; Risks', 'Suggested Action']:
+        for label in ['Why', 'Watch out', 'Try next']:
             assert label in detail('advice-body')
         original_sim = app.session_state.applied_simulation
         next(b for b in app.button if b.key and b.key.startswith('try_')).click().run()
@@ -191,7 +191,7 @@ def test_app():
         response.status = 429
         button().click().run()
         assert any('usage limit' in c.value for c in app.caption) and 'tighter cap' not in detail('advice-body')
-        assert 'rule-based' in detail('advice-body') and 'Suggested Action' in detail('advice-body')
+        assert 'rule-based' in detail('advice-body') and 'Try next' in detail('advice-body')
         assert '25 of 25' in detail('advice-body') and '1.00×' in detail('advice-body')
         assert not button().disabled
         next(b for b in app.button if b.key and b.key.startswith('try_')).click().run()

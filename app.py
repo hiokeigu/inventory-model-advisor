@@ -164,8 +164,17 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .st-key-recommendation button[kind="primary"]:disabled p {color:$highlight_text}
 .advice-scope {font-size:.9rem;color:$primary;line-height:1.45}
 .advice-body {line-height:1.5;max-width:85ch;overflow-wrap:anywhere;padding:.55rem 0 .95rem}
+.rec-row {display:grid;grid-template-columns:8.5rem 1fr;gap:1rem;padding:.75rem 0;border-top:1px solid $rule}
+.rec-label {font-size:.8rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:$primary;padding-top:.15rem}
+.rec-label small {display:block;font-weight:400;letter-spacing:0;text-transform:none;color:$muted;font-size:.75rem}
+.rec-text {font-size:1.02rem}
+.rec-text b.good {color:#3c6e3c} .rec-text b.bad {color:#8a5a2b}
+.rec-status {font-size:.78rem;font-style:italic;color:$muted;margin-top:.1rem}
+.rec-test {font-size:1.12rem;font-weight:700}
+.rec-crit {font-size:.92rem;color:$muted;margin-top:.1rem}
+@media (max-width: 640px) {.rec-row {grid-template-columns:1fr;gap:.2rem}}
 .brief-label {font-size:.92rem;font-weight:600;color:$primary;margin:.8rem 0 .15rem}
-.brief-verdict {font-size:1.25rem;line-height:1.35;font-family:Georgia,serif;color:$highlight_text}
+.brief-verdict {font-size:clamp(1.4rem,2vw,1.7rem);font-weight:700;line-height:1.3;font-family:Georgia,serif;color:$highlight_text;margin:.35rem 0 .7rem}
 .trial-sentence {font-size:1.18rem;font-weight:600;line-height:1.45;color:$highlight_text;margin:.35rem 0 .2rem}
 .trial-scroll {overflow-x:auto;margin:.65rem 0}
 .trial-scroll table {width:100%;font-variant-numeric:tabular-nums;font-size:.9rem}
@@ -363,6 +372,40 @@ def render_trial(trial, applied, pending):
             st.caption('Revert your edits to restore the previous inputs, or apply them to end this comparison.')
 
 
+def rec_row(label, content, source=''):
+    note = f'<small>{escape(source)}</small>' if source else ''
+    return f'<div class="rec-row"><div class="rec-label">{label}{note}</div><div class="rec-text">{content}</div></div>'
+
+
+def signed_money(value):
+    value = round(value, 2)
+    sign = '+' if value > 0 else '−' if value < 0 else ''
+    return f'{sign}${abs(value):,.0f}'
+
+
+def why_line(brief):
+    """Cost drivers and budget use, all from the replay."""
+    plans = brief['plans']
+    if brief['view'] == 'comparison':
+        a, b = plans['Plan A'], plans['Plan B']
+        usage = ' · '.join(f"{n} used the full budget in <b>{p['budget_usage']['at_cap']} of {p['budget_usage']['order_weeks']}</b> weeks"
+                           for n, p in plans.items())
+        if not brief['same_cost_rates']:
+            return f'Plan A and Plan B use different cost rates, so their costs are not comparable. {usage}'
+        ref, cur, lead = a['full_period'], b['full_period'], 'Plan B vs Plan A'
+    else:
+        (name, plan), = plans.items()
+        (peer, other), = brief['comparison_model'].items()
+        ref, cur, lead = other['full_period'], plan['full_period'], f'vs {escape(peer)}'
+        u = plan['budget_usage']
+        usage = f"{escape(name)} used the full budget in <b>{u['at_cap']} of {u['order_weeks']}</b> weeks"
+    def item(label, key):
+        d = cur[key] - ref[key]
+        tone = 'good' if d < 0 else 'bad' if d > 0 else ''
+        return f'{label} <b class="{tone}">{signed_money(d) if round(d, 2) else "unchanged"}</b>'
+    return f"{lead}: {item('Holding cost', 'holding_cost')} · {item('Lost-sale penalty', 'unfilled_unit_cost')} · {usage}"
+
+
 def render_analysis(brief, pending, model):
     """Only the visible, applied plan can initiate an API request."""
     identity = advice.fingerprint(brief)
@@ -372,7 +415,7 @@ def render_analysis(brief, pending, model):
     scope = 'Poisson · Plan A vs Plan B' if brief['view'] == 'comparison' else next(iter(brief['plans']))
     with st.container(key='recommendation'):
         with st.container(horizontal=True, vertical_alignment='center', horizontal_alignment='distribute'):
-            st.markdown('<div class="advice-title" role="heading" aria-level="3">AI Recommendation</div>'
+            st.markdown('<div class="advice-title" role="heading" aria-level="3">Recommendation</div>'
                         f'<div class="advice-scope">{escape(scope)} · {escape(brief["objective"])}</div>',
                         width='content', unsafe_allow_html=True)
             pressed = st.button('Generate Analysis' if notes is None else 'Analysis ready',
@@ -385,16 +428,7 @@ def render_analysis(brief, pending, model):
         if not pressed and notes is None and failed_id != identity:
             st.caption('Get a decision brief and a scenario to test.')
             return
-        body = (f'<div class="brief-verdict">{escape(brief["title"])}</div>'
-                f'<p>{escape(advice.decision_guidance(brief))}</p>'
-                f'<div class="brief-label">Business Impact</div>{escape(brief["evidence"])}')
-        if comparing:
-            a, b = (brief['plans'][name]['full_period'] for name in ('Plan A', 'Plan B'))
-            cash = advice.difference(round(b['purchase_spend'] - a['purchase_spend'], 2), money=True)
-            stock = advice.difference(round(b['ending_stock_value'] - a['ending_stock_value'], 2), money=True)
-            body += (f'<div class="advice-assets">Separately, Plan B’s purchase spend is {cash} '
-                     f'and its ending inventory value is {stock}.</div>')
-        body += f'<div class="advice-assets">{escape(advice.budget_evidence(brief))}</div>'
+        body = f'<div class="brief-verdict">{escape(brief["title"])}</div>' + rec_row('Why', why_line(brief))
         panel = st.empty()
         if pressed and notes is None:
             # First paint is local. It stays useful even on a slow network.
@@ -419,20 +453,20 @@ def render_analysis(brief, pending, model):
         ai_ready = notes is not None
         if not ai_ready:
             notes = advice.local_notes(brief)
-            body = ('<div class="advice-scope"><strong>Simulation only · rule-based guidance</strong>'
-                    ' AI analysis unavailable.</div>' + body)
-        body += '<div class="brief-label">Trade-offs &amp; Risks</div>'
+            body = ('<div class="rec-status">Simulation only · rule-based guidance. AI analysis unavailable.</div>' + body)
+        source = 'AI · DeepSeek' if ai_ready else 'Rule-based'
         if comparing:
-            for k, label in [('plan_a', 'Plan A'), ('plan_b', 'Plan B')]:
-                body += f'<p><strong>{label}</strong>{escape(notes[k])}</p>'
+            risk = ''.join(f'<p><strong>{label}</strong>{escape(notes[k])}</p>'
+                           for k, label in [('plan_a', 'Plan A'), ('plan_b', 'Plan B')])
         else:
-            body += escape(notes['risk'])
+            risk = escape(notes['risk'])
+        body += rec_row('Watch out', risk, source)
         prior_a = st.session_state.plan_a['parameters'] if comparing else None
         choices = scenarios.options(st.session_state.applied_simulation['parameters'], prior_a)
         change = choices[notes['scenario_id']]
         target = 'Plan B · ' if comparing else ''
-        body += (f'<div class="brief-label">Suggested Action</div>'
-                 f'<strong>{target}{escape(change.description)}.</strong> {escape(notes["monitor"])}')
+        body += rec_row('Try next', f'<div class="rec-test">{target}{escape(change.description)}</div>'
+                                    f'<div class="rec-crit">{escape(notes["monitor"])}</div>')
         panel.markdown(f'<div class="advice-body">{body}</div>', unsafe_allow_html=True)
         if 'trial' not in st.session_state:
             if st.button('Try Suggested Scenario', key='try_' + identity, type='primary',
