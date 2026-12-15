@@ -164,7 +164,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .st-key-recommendation button[kind="primary"]:disabled p {color:$highlight_text}
 .advice-scope {font-size:.9rem;color:$primary;line-height:1.45}
 .advice-body {line-height:1.5;max-width:none;overflow-wrap:anywhere;padding:.55rem 0 .95rem}
-.rec-row {display:grid;grid-template-columns:10rem 1fr;gap:1rem;padding:.75rem 0;border-top:1px solid $rule}
+.rec-row {display:grid;grid-template-columns:12rem 1fr;gap:1rem;padding:.75rem 0;border-top:1px solid $rule}
 .rec-label {font-size:.8rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:$primary;padding-top:.15rem}
 .rec-label small {display:block;font-weight:400;letter-spacing:0;text-transform:none;color:$muted;font-size:.75rem}
 .rec-text {font-size:1.02rem}
@@ -428,7 +428,7 @@ def render_analysis(brief, pending, model):
         if not pressed and notes is None and failed_id != identity:
             st.caption('Get a decision brief and a scenario to test.')
             return
-        body = f'<div class="brief-verdict">{escape(brief["title"])}</div>' + rec_row('Why', why_line(brief))
+        body = f'<div class="brief-verdict">{escape(brief["title"])}</div>' + rec_row('Key cost drivers', why_line(brief))
         panel = st.empty()
         if pressed and notes is None:
             # First paint is local. It stays useful even on a slow network.
@@ -467,7 +467,7 @@ def render_analysis(brief, pending, model):
         choices = scenarios.options(st.session_state.applied_simulation['parameters'], prior_a)
         change = choices[notes['scenario_id']]
         target = 'Plan B · ' if comparing else ''
-        body += rec_row('Try next', f'<div class="rec-test">{target}{escape(change.description)}</div>'
+        body += rec_row('Suggested scenario', f'<div class="rec-test">{target}{escape(change.description)}</div>'
                                     f'<div class="rec-crit">{escape(notes["monitor"])}</div>')
         panel.markdown(f'<div class="advice-body">{body}</div>', unsafe_allow_html=True)
         if 'trial' not in st.session_state:
