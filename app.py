@@ -415,7 +415,7 @@ def render_analysis(brief, pending, model):
     scope = 'Poisson · Plan A vs Plan B' if brief['view'] == 'comparison' else next(iter(brief['plans']))
     with st.container(key='recommendation'):
         with st.container(horizontal=True, vertical_alignment='center', horizontal_alignment='distribute'):
-            st.markdown('<div class="advice-title" role="heading" aria-level="3">Recommendation</div>'
+            st.markdown('<div class="advice-title" role="heading" aria-level="3">AI Recommendation</div>'
                         f'<div class="advice-scope">{escape(scope)} · {escape(brief["objective"])}</div>',
                         width='content', unsafe_allow_html=True)
             pressed = st.button('Generate Analysis' if notes is None else 'Analysis ready',
