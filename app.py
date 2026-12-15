@@ -392,18 +392,18 @@ def why_line(brief):
                            for n, p in plans.items())
         if not brief['same_cost_rates']:
             return f'Plan A and Plan B use different cost rates, so their costs are not comparable. {usage}'
-        ref, cur, lead = a['full_period'], b['full_period'], 'Plan B vs Plan A'
+        ref, cur, lead = a['full_period'], b['full_period'], 'Plan B compared with Plan A'
     else:
         (name, plan), = plans.items()
         (peer, other), = brief['comparison_model'].items()
-        ref, cur, lead = other['full_period'], plan['full_period'], f'vs {escape(peer)}'
+        ref, cur, lead = other['full_period'], plan['full_period'], f'Compared with {escape(peer)}'
         u = plan['budget_usage']
         usage = f"{escape(name)} used the full budget in <b>{u['at_cap']} of {u['order_weeks']}</b> weeks"
     def item(label, key):
         d = cur[key] - ref[key]
         tone = 'good' if d < 0 else 'bad' if d > 0 else ''
         return f'{label} <b class="{tone}">{signed_money(d) if round(d, 2) else "unchanged"}</b>'
-    return f"{lead}: {item('Holding cost', 'holding_cost')} · {item('Lost-sale penalty', 'unfilled_unit_cost')} · {usage}"
+    return f"{lead}: {item('Holding cost', 'holding_cost')} · {item('Unfilled-unit cost', 'unfilled_unit_cost')} · {usage}"
 
 
 def render_analysis(brief, pending, model):
