@@ -428,7 +428,7 @@ def render_analysis(brief, pending, model):
         if not pressed and notes is None and failed_id != identity:
             st.caption('Get a decision brief and a scenario to test.')
             return
-        body = f'<div class="brief-verdict">{escape(brief["title"])}</div>' + rec_row('Key cost drivers', why_line(brief))
+        body = f'<div class="brief-verdict">{escape(brief["title"])}</div>' + rec_row('Key drivers', why_line(brief))
         panel = st.empty()
         if pressed and notes is None:
             # First paint is local. It stays useful even on a slow network.
@@ -471,7 +471,7 @@ def render_analysis(brief, pending, model):
                                     f'<div class="rec-crit">{escape(notes["monitor"])}</div>')
         panel.markdown(f'<div class="advice-body">{body}</div>', unsafe_allow_html=True)
         if 'trial' not in st.session_state:
-            if st.button('Try Suggested Scenario', key='try_' + identity, type='primary',
+            if st.button('Try Scenario', key='try_' + identity, type='primary',
                          help='Apply this one input and run the simulator. You can restore the previous inputs.'):
                 run_trial(change, model, brief['view'])
             st.caption('Runs the simulator only. Plan A stays saved.' if comparing else
@@ -709,7 +709,7 @@ with results_column:
     @st.dialog('Methodology', width='medium')
     def methodology():
         st.write('Generate Analysis reuses a matching brief when available. Otherwise it sends the applied inputs and aggregate results to DeepSeek. '
-                 'The app calculates the ranking and figures. AI interprets risk and picks a test from permitted inputs. Try Suggested Scenario runs one local simulation and keeps the original settings available to restore. '
+                 'The app calculates the ranking and figures. AI interprets risk and picks a test from permitted inputs. Try Scenario runs one local simulation and keeps the original settings available to restore. '
                  'The comparison uses Poisson for both plans. Different cost rates require a common basis for a cost ranking.')
         st.write('The simulation replays 26 weeks of DataCo orders from April 3 to September 25, 2017. '
                  'It compares six forecasting models with a four-week moving average.')
