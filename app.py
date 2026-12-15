@@ -166,6 +166,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"]::before {conte
 .advice-body {line-height:1.5;max-width:85ch;overflow-wrap:anywhere;padding:.55rem 0 .95rem}
 .brief-label {font-size:.92rem;font-weight:600;color:$primary;margin:.8rem 0 .15rem}
 .brief-verdict {font-size:1.25rem;line-height:1.35;font-family:Georgia,serif;color:$highlight_text}
+.trial-sentence {font-size:1.18rem;font-weight:600;line-height:1.45;color:$highlight_text;margin:.35rem 0 .2rem}
 .trial-scroll {overflow-x:auto;margin:.65rem 0}
 .trial-scroll table {width:100%;font-variant-numeric:tabular-nums;font-size:.9rem}
 .trial-scroll :is(td,th) {text-align:right;border:0!important;border-bottom:1px solid $border!important;white-space:nowrap;padding:.45rem .65rem!important}
@@ -329,10 +330,13 @@ def render_trial(trial, applied, pending):
                     f'<div class="trial-change">{escape(change.description)} · {escape(model_name(trial["model"]))} · 26 weeks</div>',
                     unsafe_allow_html=True)
         cost_diff, fill_diff = round(float(rows[0][-1]), 2), round(float(rows[1][-1]), 3)
-        cost_text = f"${abs(cost_diff):,.2f} {'lower' if cost_diff < 0 else 'higher'}" if cost_diff else 'unchanged'
-        fill_text = f"{abs(fill_diff):.3f} percentage points {'lower' if fill_diff < 0 else 'higher'}" if fill_diff else 'unchanged'
-        direction = advice.trial_outcome(trial['objective'], cost_diff, fill_diff)
-        st.markdown(f'**{direction}** Operating cost is {cost_text} and demand filled is {fill_text} compared with the previous settings.')
+        # State both changes plainly with their size; a tiny change should read as tiny.
+        cost_text = (f"{'reduces' if cost_diff < 0 else 'increases'} operating cost by ${abs(cost_diff):,.2f}"
+                     if cost_diff else 'leaves operating cost unchanged')
+        fill_text = (f"{'reduces' if fill_diff < 0 else 'increases'} demand filled by {abs(fill_diff):.3f} percentage points"
+                     if fill_diff else 'leaves demand filled unchanged')
+        st.markdown(f'<div class="trial-sentence">This scenario {cost_text} and {fill_text}, '
+                    f'compared with the previous settings.</div>', unsafe_allow_html=True)
         table = (f'<div class="trial-scroll"><table aria-label="Scenario results over 26 weeks"><thead><tr>'
                  f'<th>Measure</th><th>{original}</th><th>Scenario</th><th>Change</th></tr></thead><tbody>')
         for label, before, after, diff in rows:
